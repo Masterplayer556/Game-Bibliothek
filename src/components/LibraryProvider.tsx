@@ -118,10 +118,20 @@ export function LibraryProvider({ session, children }: { session: Session; child
   }, [session.access_token, reload]);
 
   // Keep what is shown for the next start, once it came from the database (not the cached copy).
+  // Storing copies all the data at once, so it waits for a moment without scrolling or tapping
+  // (where the browser can tell; otherwise after the pause).
   useEffect(() => {
     if (!raw || cachedAt) return;
-    const timer = setTimeout(() => void writeCache(userId, raw, new Date(loadedAt.current || Date.now())), 1500);
-    return () => clearTimeout(timer);
+    let idle = 0;
+    const save = () => void writeCache(userId, raw, new Date(loadedAt.current || Date.now()));
+    const timer = setTimeout(() => {
+      if (typeof requestIdleCallback === "function") idle = requestIdleCallback(save, { timeout: 10_000 });
+      else save();
+    }, 1500);
+    return () => {
+      clearTimeout(timer);
+      if (idle && typeof cancelIdleCallback === "function") cancelIdleCallback(idle);
+    };
   }, [raw, cachedAt, userId]);
 
   const sync = useSyncRun(useCallback(() => void reload(), [reload]));

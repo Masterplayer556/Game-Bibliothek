@@ -27,6 +27,18 @@ Alle Phasen sind gebaut. Offen:
 2. **Marcel:** Weitere Switch-Spiele als Video aufnehmen und im Claude-Projekt mit dem Prompt aus `PROMPT-NINTENDO-VIDEO-IMPORT.md` in CSV-Dateien umwandeln; dann in der App importieren.
 3. **Später:** Minecraft-Mods (`ADDING-A-PLATFORM.md`).
 
+## Weniger Ruckeln (28.11.2026)
+
+Wunsch von Marcel: Scrollen und Antippen stotterten leicht. Gemessen im Produktions-Build mit 4-fach gedrosselter CPU, Handy-Format und Testdaten (400 Spiele, 12 000 Erfolge, Cover hochkant, breit und quadratisch); Zahl = Zeit, die der Browser in Hängern über 50 ms steckte (Mittel aus 3 Läufen), vorher → nachher: Bibliothek laden 1810 → 760 ms, erstes Runterscrollen 1930 → 120 ms, Raster → Liste 1520 → 220 ms, Liste → Raster 1120 → 130 ms, Suche tippen 800 → 70 ms, zur Übersicht 570 → 150 ms, zurück zur Bibliothek 540 → 80 ms. Statistiken unverändert (Diagramme).
+
+- **Formate einmal bauen**: `formatDay`, `formatDateTime` (`game-ui.tsx`) und `formatHours` (`labels.ts`) bauten bei jedem Aufruf ein neues `Intl`-Format, die Liste mit 400 Spielen also 400 pro Render; Prozent-Anteile laufen über `formatPercent`.
+- **Lange Listen überspringen, was nicht zu sehen ist** (`.skip-offscreen` in `design.css`, `content-visibility: auto`): Bibliothek (Raster und Liste), Chronik (pro Monat), Fortschritt pro Spiel und die Erfolgsliste im Spiel-Detail. Innenabstand plus gleich grosser negativer Rand, damit Schatten, Kippen und Fokusring nicht abgeschnitten werden. Kehrseite: Wieder hochscrollen kostet ein wenig (0 → 80 ms), weil die Einträge neu gezeichnet werden.
+- **Bibliothek**: `GameCard` und `GameListRow` sind `memo`, Suche und Raster/Liste laufen über `useDeferredValue` (der Knopf reagiert sofort, die Spiele folgen ohne Hänger).
+- **Kippen und Anheben der Cover nur mit Maus** (`@media (hover: hover)`): Auf dem Handy blieb `:hover` nach dem Antippen hängen und ein Finger, der auf einem Cover zu scrollen beginnt, setzte es in Bewegung.
+- **Chronik und Rückblick rechnen einmal pro Datenstand** (`memoPerObject` in `src/lib/memo.ts`): Filter tippen, «Weiter zurück» oder ein laufender Sync bauen sie nicht mehr neu.
+- **Offline-Kopie speichern, wenn nichts los ist** (`requestIdleCallback` im `LibraryProvider`, ohne Unterstützung wie bisher nach 1,5 s).
+- Ausprobiert und verworfen: die unscharfe Kopie hinter breiten Covern als kleine Canvas statt CSS-Blur. In Chromium war sie nicht schneller (jedes Canvas wird eine eigene Ebene), also bleibt der Blur.
+
 ## Neue Funktionen (27.11.2026)
 
 - **Aufgeräumt**: `src/core/library.ts` ist ein Ordner `src/core/library/` (rows, model, stats, series, filter, game, health, period); das Spiel-Detail hat eine Datei pro Karte (`src/components/game-detail/`). Die Rechnungen der Seiten Statistiken (Zeitraum, Summe mit/ohne Apps: `period.ts`) und Erfolge (seltene, neueste: `achievements.ts`) sowie die Regel für «selten» (`src/core/rare.ts`) liegen in `src/core` und sind getestet.

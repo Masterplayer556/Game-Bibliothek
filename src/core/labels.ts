@@ -50,9 +50,12 @@ export function formatMinutes(minutes: number): string {
   return rest === 0 ? `${hours} Std.` : `${hours} Std. ${rest} Min.`;
 }
 
+// Made once: building a number format is far slower than using one, and long lists format
+// hundreds of numbers per render.
+const HOURS_FORMAT = [0, 1].map((digits) => new Intl.NumberFormat("de-CH", { maximumFractionDigits: digits, minimumFractionDigits: 0 }));
+
 /** Short form for charts and tiles: "12.5 Std." (Swiss decimal point) */
 export function formatHours(minutes: number): string {
   const hours = minutes / 60;
-  const digits = hours < 10 ? 1 : 0;
-  return `${hours.toLocaleString("de-CH", { maximumFractionDigits: digits, minimumFractionDigits: 0 })} Std.`;
+  return `${HOURS_FORMAT[hours < 10 ? 1 : 0]!.format(hours)} Std.`;
 }

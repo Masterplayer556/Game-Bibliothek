@@ -86,6 +86,8 @@ function LibraryView({ all }: { all: readonly LibraryGame[] }) {
   // Filtering and sorting run only when the games or the filter change; while typing, the
   // shelf follows the search box a moment later so the input stays responsive.
   const deferred = useDeferredValue(filter);
+  // The same for shelf ↔ list: the switch answers at once, the games follow without freezing it.
+  const shownView = useDeferredValue(view);
   const games = useMemo(() => filterLibrary(all, deferred), [all, deferred]);
   const genres = useMemo(() => allGenres(all), [all]);
   const hiddenCount = useMemo(() => all.filter((g) => g.hidden).length, [all]);
@@ -188,7 +190,7 @@ function LibraryView({ all }: { all: readonly LibraryGame[] }) {
       </section>
       {games.length === 0 ? (
         <Notice>Keine Spiele für diese Auswahl.</Notice>
-      ) : view === "list" ? (
+      ) : shownView === "list" ? (
         <Card>
           {/* Column heads: tapping one sorts the list by it. */}
           <div className="flex items-center gap-3 px-2 text-[11px] font-medium uppercase tracking-wider text-muted">
@@ -203,7 +205,7 @@ function LibraryView({ all }: { all: readonly LibraryGame[] }) {
           </div>
           <ul className="-mx-1.5 flex flex-col">
             {games.map((g) => (
-              <li key={g.id}>
+              <li key={g.id} className="skip-offscreen [--skip-size:4rem]">
                 <GameListRow game={g} />
               </li>
             ))}
@@ -212,7 +214,7 @@ function LibraryView({ all }: { all: readonly LibraryGame[] }) {
       ) : (
         <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-5">
           {games.map((g) => (
-            <li key={g.id}>
+            <li key={g.id} className="skip-offscreen [--skip-size:13rem]">
               <GameCard game={g} />
             </li>
           ))}

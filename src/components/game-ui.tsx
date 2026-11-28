@@ -2,7 +2,7 @@
 
 // Building blocks around a game: cover, badges, list rows. Presentation only.
 import Link from "next/link";
-import type { CSSProperties, SyntheticEvent } from "react";
+import { memo, type CSSProperties, type SyntheticEvent } from "react";
 import { DEVICE_LABEL, formatHours, formatMinutes, PLATFORM_LABEL, STATUS_LABEL } from "@/core/labels";
 import type { LibraryGame } from "@/core/library";
 import type { DeviceKind, GameStatus, PlatformId } from "@/core/types";
@@ -191,8 +191,11 @@ export function PlatformDots({ platforms }: { platforms: PlatformId[] }) {
   );
 }
 
-/** A game in the grid: cover, title, platforms and playtime. */
-export function GameCard({ game }: { game: LibraryGame }) {
+/**
+ * A game in the grid: cover, title, platforms and playtime. Memoised, like GameListRow: typing in
+ * the search re-renders only the games that change, not the whole shelf.
+ */
+export const GameCard = memo(function GameCard({ game }: { game: LibraryGame }) {
   return (
     <Link href={gameHref(game.id)} className="group flex h-full flex-col gap-2 rounded-control">
       <GameCover game={game} favorite={game.favorite} status={game.status} className="tilt" />
@@ -210,10 +213,10 @@ export function GameCard({ game }: { game: LibraryGame }) {
       </div>
     </Link>
   );
-}
+});
 
 /** One line of the library as a list: small cover, title, platforms, status, last played, playtime. */
-export function GameListRow({ game }: { game: LibraryGame }) {
+export const GameListRow = memo(function GameListRow({ game }: { game: LibraryGame }) {
   return (
     <Link href={gameHref(game.id)} className="group flex items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-section-soft">
       <GameCover game={game} favorite={game.favorite} className="w-12 shrink-0 !rounded-lg" />
@@ -233,19 +236,28 @@ export function GameListRow({ game }: { game: LibraryGame }) {
       </span>
     </Link>
   );
-}
+});
+
+// Made once: building a date format is far slower than using one (a list of 400 games
+// formats 400 dates per render).
+const DAY_FORMAT = new Intl.DateTimeFormat("de-CH", { dateStyle: "medium", timeZone: "Europe/Zurich" });
+const DATE_TIME_FORMAT = new Intl.DateTimeFormat("de-CH", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zurich" });
+const PERCENT_FORMAT = new Intl.NumberFormat("de-CH", { maximumFractionDigits: 3 });
 
 export function formatDay(value: string | null | undefined): string {
   if (!value) return "–";
   const date = value.length === 10 ? new Date(`${value}T12:00:00Z`) : new Date(value);
-  return new Intl.DateTimeFormat("de-CH", { dateStyle: "medium", timeZone: "Europe/Zurich" }).format(date);
+  return DAY_FORMAT.format(date);
 }
 
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return "noch nie";
-  return new Intl.DateTimeFormat("de-CH", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zurich" }).format(
-    new Date(value),
-  );
+  return DATE_TIME_FORMAT.format(new Date(value));
+}
+
+/** A share in Swiss notation ("0.5"), as `toLocaleString("de-CH")` writes it. */
+export function formatPercent(value: number): string {
+  return PERCENT_FORMAT.format(value);
 }
 
 export function relativeAge(value: string | null | undefined, now: Date): string {

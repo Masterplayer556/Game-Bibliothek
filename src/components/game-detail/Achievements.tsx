@@ -114,7 +114,7 @@ export function Achievements({ game, raw }: { game: LibraryGame; raw: RawData })
           {orderSwitch}
           <ul className="mt-2 flex flex-col gap-2">
             {merged.map((m) => (
-              <li key={m.key} className={`flex gap-3 text-sm ${m.unlockedAt ? "" : "opacity-50"}`}>
+              <li key={m.key} className={`skip-offscreen flex gap-3 text-sm [--skip-size:3rem] ${m.unlockedAt ? "" : "opacity-50"}`}>
                 <AchievementIcon url={m.iconUrl} />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-1.5">
@@ -141,7 +141,7 @@ export function Achievements({ game, raw }: { game: LibraryGame; raw: RawData })
           {orderSwitch}
           <ul className="mt-2 flex flex-col gap-2">
             {list.map((a) => (
-              <li key={`${a.platform_game_id}-${a.external_id}`} className={`flex gap-3 text-sm ${a.unlocked_at ? "" : "opacity-50"}`}>
+              <li key={`${a.platform_game_id}-${a.external_id}`} className={`skip-offscreen flex gap-3 text-sm [--skip-size:3rem] ${a.unlocked_at ? "" : "opacity-50"}`}>
                 <AchievementIcon url={a.icon_url} />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-1.5">

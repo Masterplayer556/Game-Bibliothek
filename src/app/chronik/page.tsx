@@ -2,16 +2,24 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { gameHref, GameCover } from "@/components/game-ui";
+import { formatPercent, gameHref, GameCover } from "@/components/game-ui";
 import { Icon, type IconName } from "@/components/Icon";
 import { LibraryGate } from "@/components/LibraryGate";
 import { sectionStyle, type Section } from "@/components/section";
 import { Button, Card, isRare, Notice, readRareLimit, rareLimitLabel, Segmented } from "@/components/ui";
 import { buildChronicle, chronicleYears, type ChronicleEvent, type ChronicleKind } from "@/core/chronicle";
 import { ACHIEVEMENT_PLATFORM_LABEL, DEVICE_LABEL, formatHours, PLATFORM_LABEL } from "@/core/labels";
-import type { Library } from "@/core/library";
+import type { Library, RawData } from "@/core/library";
+import type { RareLimit } from "@/core/rare";
+import { memoPerObject } from "@/lib/memo";
 
 type Filter = "all" | "start" | "hours" | "achievements";
+
+// Built once per library: a tap on a filter or «Weiter zurück» only picks from it.
+const chronicleOf = memoPerObject((library: Library, raw: RawData, rareLimit: RareLimit) =>
+  buildChronicle(library, raw, { isRare: (p) => isRare(p, rareLimit) }),
+);
+const yearsOf = memoPerObject(chronicleYears);
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Alles" },
@@ -77,13 +85,13 @@ function describe(event: ChronicleEvent, library: Library): { title: ReactNode; 
     case "complete":
       return { title: `Alle ${event.count} Erfolge`, line: `${name} · ${platformName(event)}` };
     case "platinum":
-      return { title: "Platin-Trophäe", line: `${name}${event.achievement?.rarityPercent != null ? ` · ${event.achievement.rarityPercent.toLocaleString("de-CH")} % der Spieler` : ""}` };
+      return { title: "Platin-Trophäe", line: `${name}${event.achievement?.rarityPercent != null ? ` · ${formatPercent(event.achievement.rarityPercent)} % der Spieler` : ""}` };
     case "finished":
       return { title: name, line: game?.rating != null ? `Durchgespielt · ${"★".repeat(game.rating)}` : "Durchgespielt" };
     case "rare":
       return {
         title: event.achievement?.name ?? "Seltener Erfolg",
-        line: `${name} · nur ${event.achievement?.rarityPercent?.toLocaleString("de-CH")} % der Spieler`,
+        line: `${name} · nur ${formatPercent(event.achievement?.rarityPercent ?? 0)} % der Spieler`,
       };
     case "device":
       return { title: `Erster Tag auf ${event.device ? DEVICE_LABEL[event.device] : "einem neuen Gerät"}`, line: name ? `Gespielt: ${name}` : "" };
@@ -130,11 +138,11 @@ export default function ChroniclePage() {
     <LibraryGate>
       {({ library, raw }) => {
         const rareLimit = readRareLimit(raw.settings);
-        const all = buildChronicle(library, raw, { isRare: (p) => isRare(p, rareLimit) });
+        const all = chronicleOf(library, raw, rareLimit);
         const kinds = FILTER_KINDS[filter];
         const events = kinds ? all.filter((e) => kinds.includes(e.kind)) : all;
         const visible = events.slice(0, shown);
-        const years = chronicleYears(library);
+        const years = yearsOf(library);
         const count = (list: ChronicleKind[]) => all.filter((e) => list.includes(e.kind)).length;
 
         if (all.length === 0) {
@@ -205,7 +213,7 @@ export default function ChroniclePage() {
                     ) : null}
                   </div>
                   {group.months.map((m) => (
-                    <div key={m.month} className="flex flex-col gap-2.5">
+                    <div key={m.month} className="skip-offscreen flex flex-col gap-2.5 [--skip-size:24rem]">
                       <h3 className="eyebrow pl-12">{m.month}</h3>
                       {/* The line of the timeline runs behind the icons. */}
                       <ol className="relative flex flex-col gap-2.5 before:absolute before:bottom-3 before:left-[17px] before:top-3 before:w-[2.5px] before:rounded-full before:bg-linear-to-b before:from-[color-mix(in_oklab,var(--section)_60%,transparent)] before:to-[color-mix(in_oklab,var(--section-2)_25%,transparent)]">

@@ -5,8 +5,14 @@ import { Suspense } from "react";
 import { LibraryGate } from "@/components/LibraryGate";
 import { Card, fieldClass, Notice } from "@/components/ui";
 import { WrappedCards } from "@/components/WrappedCards";
+import type { Library, RawData } from "@/core/library";
 import { toLocalDate } from "@/core/time";
+import type { LocalDate } from "@/core/types";
 import { availableYears, buildWrapped } from "@/core/wrapped";
+import { memoPerObject } from "@/lib/memo";
+
+// Built once per library and year, not again on every render of the page.
+const wrappedOf = memoPerObject((library: Library, raw: RawData, year: number, today: LocalDate) => buildWrapped(library, raw, year, { today }));
 
 function WrappedContent() {
   const router = useRouter();
@@ -30,7 +36,7 @@ function WrappedContent() {
           );
         }
         const year = years.includes(requested) ? requested : years[0]!;
-        const wrapped = buildWrapped(library, raw, year, { today });
+        const wrapped = wrappedOf(library, raw, year, today);
         return (
           <>
             <div className="flex items-center justify-between gap-2">

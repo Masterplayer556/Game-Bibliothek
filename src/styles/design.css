@@ -844,13 +844,13 @@
     animation: drop-in 240ms var(--ease-out) both;
   }
 
-  /* Cards and tiles that are links lift a little under the pointer and sink when pressed. */
+  /*
+   * Cards and tiles that are links lift a little under the pointer and sink when pressed.
+   * Only with a real pointer: a phone keeps :hover on what was last tapped, and a finger that
+   * starts a scroll on a cover would set it moving.
+   */
   .lift {
     transition: transform 200ms var(--ease-out);
-
-    &:hover {
-      transform: translateY(-2px);
-    }
 
     &:active {
       transform: scale(0.98);
@@ -862,8 +862,29 @@
     transition: transform 260ms var(--ease-spring);
   }
 
-  .group:hover .tilt {
-    transform: translateY(-4px) rotate(-1.5deg);
+  @media (hover: hover) {
+    .lift:hover {
+      transform: translateY(-2px);
+    }
+
+    .group:hover .tilt {
+      transform: translateY(-4px) rotate(-1.5deg);
+    }
+  }
+
+  /*
+   * An entry of a long list (shelf, timeline, achievements): the browser skips laying out and
+   * painting it while it is far off screen, so long pages open and scroll as fast as short
+   * ones. The padding (taken back by the margin) leaves room for shadows, the tilt and the
+   * focus ring, which would otherwise be cut at its edge. --skip-size: a guess of its height
+   * before it was first shown; after that the browser remembers the real one.
+   */
+  .skip-offscreen {
+    content-visibility: auto;
+    /* Height only: the width comes from the list, a guessed one would stretch a grid column. */
+    contain-intrinsic-block-size: auto var(--skip-size, 12rem);
+    padding: 0.5rem;
+    margin: -0.5rem;
   }
 }
 
