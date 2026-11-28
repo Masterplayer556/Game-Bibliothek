@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { formatDay, gameHref, GameCover } from "@/components/game-ui";
+import { formatDay, formatPercent, gameHref, GameCover } from "@/components/game-ui";
 import { Icon } from "@/components/Icon";
 import { LibraryGate } from "@/components/LibraryGate";
 import {
@@ -102,7 +102,7 @@ export default function AchievementsPage() {
                 <>
                   <ul className="-mx-1.5 flex flex-col gap-1">
                     {(allGames ? rows : rows.slice(0, GAMES_SHOWN)).map(({ key, game, platforms: on, unlocked: done, total: of }) => (
-                      <li key={key}>
+                      <li key={key} className="skip-offscreen [--skip-size:4rem]">
                         <Link href={gameHref(game.id)} className="group flex items-center gap-3 rounded-2xl p-1.5 transition-colors hover:bg-section-soft">
                           <GameCover game={game} className="w-12 shrink-0 !rounded-lg" />
                           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -209,7 +209,7 @@ export default function AchievementsPage() {
                               </span>
                             </Link>
                             <span className="flex shrink-0 flex-col items-end">
-                              <span className="num text-xl leading-none text-section">{percent.toLocaleString("de-CH")} %</span>
+                              <span className="num text-xl leading-none text-section">{formatPercent(percent)} %</span>
                               <span className="text-[10px] text-muted">der Spieler</span>
                             </span>
                           </li>
