@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { useSession } from "@/lib/use-session";
 import { Icon } from "./Icon";
+import { KeepSeen } from "./KeepSeen";
 import { LibraryProvider } from "./LibraryProvider";
 import { LoginForm } from "./LoginForm";
 import { PixelIcon } from "./PixelIcon";
@@ -110,6 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       {session ? <TabBar /> : null}
+      {session ? <KeepSeen /> : null}
       <ServiceWorker />
     </div>
   );
