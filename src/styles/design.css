@@ -885,6 +885,14 @@
     contain-intrinsic-block-size: auto var(--skip-size, 12rem);
     padding: 0.5rem;
     margin: -0.5rem;
+
+    /*
+     * Once it came near the screen it stays drawn (KeepSeen.tsx): scrolling quickly up and
+     * down again would otherwise draw the same entries over and over.
+     */
+    &[data-seen] {
+      content-visibility: visible;
+    }
   }
 }
 
