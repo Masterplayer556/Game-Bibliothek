@@ -736,8 +736,9 @@
   }
 
   /*
-   * The drop of glass under the chosen tab. The outer part glides (transform only, so the
-   * compositor runs it even while a page renders); the body inside swells and stretches.
+   * The drop of glass under the chosen tab. The outer part glides, the body inside swells and
+   * stretches. A glide is worked out in advance and played as an animation of transform and
+   * opacity only (lens-glide.ts), so the graphics chip runs it even while a page renders.
    */
   .tab-lens {
     position: absolute;
@@ -746,7 +747,7 @@
     left: 0;
     z-index: 0;
     width: var(--slot);
-    /* At rest CSS holds the place; while it moves, a spring in TabBar.tsx sets the transform. */
+    /* At rest CSS holds the place; while it moves, an animation or the finger sets the transform. */
     transform: translate3d(calc(var(--i) * (var(--slot) + var(--gap))), 0, 0);
     will-change: transform;
   }
@@ -761,7 +762,7 @@
       inset 0 1px 1px rgb(255 255 255 / 0.7),
       inset 0 -1px 2px color-mix(in oklab, var(--section) 25%, transparent),
       0 2px 8px -2px color-mix(in oklab, var(--section) 40%, transparent);
-    /* No transition on transform: the spring sets it each frame (stretch with speed, lift). */
+    /* No transition on transform: the glide animates it (stretch with speed, lift). */
     transition: background-color 300ms ease;
     will-change: transform;
 
@@ -778,7 +779,7 @@
       0 2px 10px -2px color-mix(in oklab, var(--section) 55%, transparent);
   }
 
-  /* The lifted drop: clearer, with bright rims as on thick glass. The spring fades it in with
+  /* The lifted drop: clearer, with bright rims as on thick glass. The glide fades it in with
      the lift and the speed; the rule below is for less motion. */
   .tab-lens-shine {
     position: absolute;
