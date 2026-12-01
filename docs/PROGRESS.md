@@ -27,6 +27,10 @@ Alle Phasen sind gebaut. Offen:
 2. **Marcel:** Weitere Switch-Spiele als Video aufnehmen und im Claude-Projekt mit dem Prompt aus `PROMPT-NINTENDO-VIDEO-IMPORT.md` in CSV-Dateien umwandeln; dann in der App importieren.
 3. **Später:** Minecraft-Mods (`ADDING-A-PLATFORM.md`).
 
+## Sync hing bei «wartet auf GitHub» (01.12.2026)
+
+Der Sync brach sofort ab («The project has several users»): Eine andere App im selben Supabase-Projekt legt seit dem 01.12.2026 anonyme Gast-Konten an, und das Sync-Skript wählt den Nutzer nur ohne `ALLOWED_EMAIL` selbst, wenn es genau einen gibt. Die Gäste kommen an keine Daten der Game Bibliothek (RLS mit `is_allowed_user()`). Neu: `resolveUserId` (`sync/store.ts`) zählt anonyme Konten nicht mit und liest alle Seiten der Nutzerliste. Scheitert die Wahl trotzdem, markiert `failRunEarly` den Lauf aus der App als Fehler, statt ihn bis zum Verfallen (25 Min.) «wartet auf GitHub» zu zeigen. Tests in `sync/resolve-user.test.ts`.
+
 ## Weniger Ruckeln (28.11.2026)
 
 Wunsch von Marcel: Scrollen und Antippen stotterten leicht. Gemessen im Produktions-Build mit 4-fach gedrosselter CPU, Handy-Format und Testdaten (400 Spiele, 12 000 Erfolge, Cover hochkant, breit und quadratisch); Zahl = Zeit, die der Browser in Hängern über 50 ms steckte (Mittel aus 3 Läufen), vorher → nachher: Bibliothek laden 1810 → 760 ms, erstes Runterscrollen 1930 → 120 ms, Raster → Liste 1520 → 220 ms, Liste → Raster 1120 → 130 ms, Suche tippen 800 → 70 ms, zur Übersicht 570 → 150 ms, zurück zur Bibliothek 540 → 80 ms. Statistiken unverändert (Diagramme).
@@ -38,6 +42,7 @@ Wunsch von Marcel: Scrollen und Antippen stotterten leicht. Gemessen im Produkti
 - **Kippen und Anheben der Cover nur mit Maus** (`@media (hover: hover)`): Auf dem Handy blieb `:hover` nach dem Antippen hängen und ein Finger, der auf einem Cover zu scrollen beginnt, setzte es in Bewegung.
 - **Chronik und Rückblick rechnen einmal pro Datenstand** (`memoPerObject` in `src/lib/memo.ts`): Filter tippen, «Weiter zurück» oder ein laufender Sync bauen sie nicht mehr neu.
 - **Offline-Kopie speichern, wenn nichts los ist** (`requestIdleCallback` im `LibraryProvider`, ohne Unterstützung wie bisher nach 1,5 s).
+- **Glastropfen wartete auf die Seite** (01.12.2026): Marcels Bildschirmvideo zeigte nach dem Tippen auf einen Tab rund 0,7 s Stillstand, dann sprangen Seite und Tropfen gleichzeitig los. Der Tropfen wurde Bild für Bild per JavaScript bewegt, und der Aufbau der neuen Seite hielt genau das auf. Neu rechnet `lens-glide.ts` den ganzen Gleitweg (gleiche Feder, Dehnen mit dem Tempo, Anheben) beim Tippen im Voraus, ein Bild pro 1/60 s, und `TabBar.tsx` übergibt ihn mit `element.animate` als fertige Animation (nur `transform` und `opacity`); die Grafik spielt sie ab, auch wenn die Seite rechnet. Nur das Folgen unter dem Finger läuft noch Bild für Bild. Der Seitenwechsel startet ein Bild später (`pushAfterFrame`, über `onNavigate` von `next/link`), damit die Animation schon läuft, bevor die Seite den Browser beschäftigt. Geprüft mit 0,8 s künstlich blockiertem Haupt-Thread: vorher blieb der Tropfen stehen, jetzt ist er nach 0,25 s am Ziel.
 - Ausprobiert und verworfen: die unscharfe Kopie hinter breiten Covern als kleine Canvas statt CSS-Blur. In Chromium war sie nicht schneller (jedes Canvas wird eine eigene Ebene), also bleibt der Blur.
 
 ## Neue Funktionen (27.11.2026)
