@@ -65,7 +65,7 @@ Die Seite selbst ist immer öffentlich erreichbar. Ohne Login zeigt sie nur das 
 |---|---|---|
 | `SUPABASE_SECRET_KEY` | Secret key (`sb_secret_…`) | <https://supabase.com/dashboard/project/vvgvlrwhnirooxoukbze/settings/api-keys> |
 | `CREDENTIALS_ENCRYPTION_KEY` | 32 Byte, base64 | In der App anmelden → Karte «Schlüssel für die Verschlüsselung» → «Schlüssel erzeugen» |
-| `ALLOWED_EMAIL` | deine Login-E-Mail | Nur nötig, wenn das Projekt mehr als einen Nutzer hat |
+| `ALLOWED_EMAIL` | deine Login-E-Mail | Nur nötig, wenn das Projekt mehr als einen Nutzer mit E-Mail hat (anonyme Gäste anderer Apps im selben Projekt zählen nicht) |
 | `SUPABASE_ACCESS_TOKEN` | Zugangstoken (`sbp_…`) | <https://supabase.com/dashboard/account/tokens> → «Generate new token» → auf das Projekt «Kalender / Game Bibliothek» beschränken. Erlaubt dem Workflow, Edge Functions hochzuladen (ab Phase 2). |
 
 Den geheimen Schlüssel nie in einen Chat oder ins Repo kopieren. Den `CREDENTIALS_ENCRYPTION_KEY` zusätzlich an einem sicheren Ort ablegen (Passwort-Manager). Geht er verloren, müssen PlayStation und Nintendo neu verbunden werden.

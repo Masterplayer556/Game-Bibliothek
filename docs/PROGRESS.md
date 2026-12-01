@@ -27,6 +27,10 @@ Alle Phasen sind gebaut. Offen:
 2. **Marcel:** Weitere Switch-Spiele als Video aufnehmen und im Claude-Projekt mit dem Prompt aus `PROMPT-NINTENDO-VIDEO-IMPORT.md` in CSV-Dateien umwandeln; dann in der App importieren.
 3. **Später:** Minecraft-Mods (`ADDING-A-PLATFORM.md`).
 
+## Sync hing bei «wartet auf GitHub» (01.12.2026)
+
+Der Sync brach sofort ab («The project has several users»): Eine andere App im selben Supabase-Projekt legt seit dem 01.12.2026 anonyme Gast-Konten an, und das Sync-Skript wählt den Nutzer nur ohne `ALLOWED_EMAIL` selbst, wenn es genau einen gibt. Die Gäste kommen an keine Daten der Game Bibliothek (RLS mit `is_allowed_user()`). Neu: `resolveUserId` (`sync/store.ts`) zählt anonyme Konten nicht mit und liest alle Seiten der Nutzerliste. Scheitert die Wahl trotzdem, markiert `failRunEarly` den Lauf aus der App als Fehler, statt ihn bis zum Verfallen (25 Min.) «wartet auf GitHub» zu zeigen. Tests in `sync/resolve-user.test.ts`.
+
 ## Weniger Ruckeln (28.11.2026)
 
 Wunsch von Marcel: Scrollen und Antippen stotterten leicht. Gemessen im Produktions-Build mit 4-fach gedrosselter CPU, Handy-Format und Testdaten (400 Spiele, 12 000 Erfolge, Cover hochkant, breit und quadratisch); Zahl = Zeit, die der Browser in Hängern über 50 ms steckte (Mittel aus 3 Läufen), vorher → nachher: Bibliothek laden 1810 → 760 ms, erstes Runterscrollen 1930 → 120 ms, Raster → Liste 1520 → 220 ms, Liste → Raster 1120 → 130 ms, Suche tippen 800 → 70 ms, zur Übersicht 570 → 150 ms, zurück zur Bibliothek 540 → 80 ms. Statistiken unverändert (Diagramme).

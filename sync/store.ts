@@ -29,14 +29,24 @@ export function createServiceClient(env: Readonly<Record<string, string | undefi
   }) as unknown as SupabaseClient;
 }
 
-/** The single user all data belongs to. */
+const USERS_PER_PAGE = 1000;
+
+/**
+ * The single user all data belongs to. Anonymous accounts do not count: another app in the same
+ * Supabase project may sign in guests that way, and none of them can own data here.
+ */
 export async function resolveUserId(
-  db: SupabaseClient,
+  db: Pick<SupabaseClient, "auth">,
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<string> {
-  const { data, error } = await db.auth.admin.listUsers({ page: 1, perPage: 200 });
-  if (error) throw new Error(`Could not list users: ${error.message}`);
-  const users = data.users;
+  // Guests pile up over time: read every page, not only the first.
+  const users = [];
+  for (let page = 1; ; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: USERS_PER_PAGE });
+    if (error) throw new Error(`Could not list users: ${error.message}`);
+    users.push(...data.users.filter((u) => !u.is_anonymous));
+    if (data.users.length < USERS_PER_PAGE) break;
+  }
   const wanted = env.ALLOWED_EMAIL?.trim().toLowerCase();
   if (wanted) {
     const user = users.find((u) => u.email?.toLowerCase() === wanted);
@@ -46,6 +56,19 @@ export async function resolveUserId(
   if (users.length === 1) return users[0]!.id;
   if (users.length === 0) throw new Error("The project has no user yet. Create your user first.");
   throw new Error("The project has several users. Set ALLOWED_EMAIL to choose one.");
+}
+
+/**
+ * Marks a run started from the app as failed when the sync could not even begin (no user found):
+ * the app would otherwise show «wartet auf GitHub» until the run counts as stale.
+ */
+export async function failRunEarly(db: SupabaseClient, runId: string): Promise<void> {
+  const { error } = await db
+    .from("sync_runs")
+    .update({ status: "error", results: [], finished_at: new Date().toISOString() })
+    .eq("id", runId)
+    .in("status", ["queued", "running"]);
+  if (error) throw new Error(`Could not mark sync run as failed: ${error.message}`);
 }
 
 export class SupabaseSyncStore implements SyncStore {

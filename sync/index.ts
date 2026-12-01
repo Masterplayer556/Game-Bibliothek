@@ -11,7 +11,7 @@ import { markKnownApps } from "./mark-apps";
 import { runMetadataProviders } from "./metadata/run";
 import { adapters, metadataProviders } from "./registry";
 import { overallStatus, runAdapters } from "./runner";
-import { createServiceClient, resolveUserId, SupabaseSyncStore } from "./store";
+import { createServiceClient, failRunEarly, resolveUserId, SupabaseSyncStore } from "./store";
 import type { RunMode } from "./types";
 
 // The options come from workflow inputs. Their shape is checked before they are used or
@@ -46,7 +46,13 @@ async function main(): Promise<void> {
   const { mode, trigger, only, runId: givenRunId } = readOptions();
 
   const db = createServiceClient(process.env);
-  const userId = await resolveUserId(db, process.env);
+  let userId: string;
+  try {
+    userId = await resolveUserId(db, process.env);
+  } catch (error) {
+    if (givenRunId) await failRunEarly(db, givenRunId).catch(() => undefined);
+    throw error;
+  }
   const store = new SupabaseSyncStore(db, userId, process.env.CREDENTIALS_ENCRYPTION_KEY);
   const runId = await store.startRun({ runId: givenRunId, mode, adapterId: only, trigger });
 
