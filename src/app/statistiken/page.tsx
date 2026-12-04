@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ShareBars } from "@/components/charts";
-import { formatDay, gameHref, GameCover } from "@/components/game-ui";
+import { DEVICE_ICON, formatDay, gameHref, GameCover, PLATFORM_ICON } from "@/components/game-ui";
 import { Icon } from "@/components/Icon";
 import { LibraryGate } from "@/components/LibraryGate";
 import { PlayCalendar } from "@/components/PlayCalendar";
 import { PlaytimeHistory } from "@/components/PlaytimeHistory";
-import { Card, fieldClass, Notice, StatTile } from "@/components/ui";
+import { Card, fieldClass, Notice, RankBadge, StatTile } from "@/components/ui";
 import { DEVICE_LABEL, formatHours, formatMinutes, PLATFORM_LABEL } from "@/core/labels";
 import {
   countsAppsInTotal,
@@ -136,7 +136,7 @@ export default function StatisticsPage() {
                     return (
                       <li key={t.gameId}>
                         <Link href={gameHref(t.gameId)} className="group flex items-center gap-3 rounded-2xl p-1.5 transition-colors hover:bg-section-soft">
-                          <span className={`num w-6 shrink-0 text-center text-lg leading-none ${i < 3 ? "text-section" : "text-muted"}`}>{i + 1}</span>
+                          <RankBadge place={i + 1} className="!h-7 !w-7 !text-sm" />
                           {game ? <GameCover game={game} className="w-9 shrink-0 !rounded-md" /> : null}
                           <span className="min-w-0 flex-1 truncate font-semibold group-hover:text-section">{game?.title}</span>
                           <span className="shrink-0 font-semibold tabular-nums text-muted">
@@ -156,6 +156,7 @@ export default function StatisticsPage() {
                 shares={shares("platform")}
                 label={(k) => PLATFORM_LABEL[k as PlatformId] ?? k}
                 color={(k) => `var(--color-platform-${k})`}
+                icon={(k) => PLATFORM_ICON[k as PlatformId] ?? "gamepad"}
               />
             </Card>
 
@@ -164,6 +165,7 @@ export default function StatisticsPage() {
                 shares={shares("device")}
                 label={(k) => DEVICE_LABEL[k as DeviceKind] ?? k}
                 color={(k) => `var(--color-device-${k})`}
+                icon={(k) => DEVICE_ICON[k as DeviceKind] ?? "gamepad"}
               />
             </Card>
 

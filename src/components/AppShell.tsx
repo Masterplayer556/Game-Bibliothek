@@ -68,7 +68,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div style={sectionStyle(session ? item.section : "home")}>
-      <div aria-hidden className="app-backdrop" />
+      <div aria-hidden className="app-backdrop">
+        <div className="app-grain" />
+      </div>
 
       {/* App bar: frosted glass, stays at the top. */}
       <header className="glass pt-safe sticky top-0 z-30 !rounded-none !border-x-0 !border-t-0">

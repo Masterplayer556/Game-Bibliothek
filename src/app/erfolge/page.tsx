@@ -13,6 +13,7 @@ import {
   Medal,
   Notice,
   ProgressRing,
+  RankBadge,
   RARE_LIMITS,
   RareBadge,
   rareLimitLabel,
@@ -189,7 +190,7 @@ export default function AchievementsPage() {
                         const percent = a.rarity_percent ?? 0;
                         return (
                           <li key={`${a.platform_game_id}-${a.external_id}`} className="flex items-center gap-3 rounded-2xl p-1.5 hover:bg-section-soft">
-                            <span className={`num w-6 shrink-0 text-center text-lg leading-none ${i < 3 ? "text-section" : "text-muted"}`}>{i + 1}</span>
+                            <RankBadge place={i + 1} className="!h-7 !w-7 !text-sm" />
                             {a.icon_url ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img src={a.icon_url} alt="" loading="lazy" decoding="async" className="h-11 w-11 shrink-0 rounded-xl shadow-[var(--shadow-cover)]" />

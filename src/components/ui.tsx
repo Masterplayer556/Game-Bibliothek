@@ -137,23 +137,36 @@ export function Notice({
 export const fieldClass =
   "rounded-control border border-border-strong bg-field px-3.5 py-2.5 text-base text-text shadow-[inset_0_1px_2px_var(--color-border)] outline-none placeholder:text-muted focus:border-[var(--section-ink,var(--color-accent))] focus:ring-4 focus:ring-[color-mix(in_oklab,var(--section,var(--color-accent))_22%,transparent)] disabled:opacity-60 sm:text-sm";
 
-/** A number with its label on a tile. `tone` picks the colour of another section, for variety. */
+/** A change against an earlier period: a pill with the amount («2.1 Std.»), then what it compares with. */
+export interface Trend {
+  direction: "up" | "down" | "same";
+  amount: string;
+  label: string;
+}
+
+/**
+ * A number with its label on a tile. `tone` picks the colour of another section, for variety.
+ * The icon also stands large and faint in the corner; `trend` compares with an earlier period.
+ */
 export function StatTile({
   label,
   value,
   hint,
   icon,
   tone,
+  trend,
 }: {
   label: string;
   value: string;
   hint?: string;
   icon?: IconName;
   tone?: Section;
+  trend?: Trend | null;
 }) {
   return (
-    <div className="card card-glow flex h-full flex-col gap-2 rounded-tile p-3.5" style={tone ? sectionStyle(tone) : undefined}>
-      <div className="flex items-center gap-2">
+    <div className="card card-glow relative flex h-full flex-col gap-2 rounded-tile p-3.5" style={tone ? sectionStyle(tone) : undefined}>
+      {icon ? <Icon name={icon} className="stat-watermark" /> : null}
+      <div className="relative flex items-center gap-2">
         {icon ? (
           <span className="icon-tile h-8 w-8 rounded-[10px]">
             <Icon name={icon} className="h-[18px] w-[18px]" />
@@ -161,8 +174,18 @@ export function StatTile({
         ) : null}
         <span className="eyebrow min-w-0 leading-tight">{label}</span>
       </div>
-      <div className="num text-[1.85rem] leading-none">{value}</div>
-      {hint ? <div className="text-xs text-muted">{hint}</div> : null}
+      <div className="num relative text-[1.85rem] leading-none">{value}</div>
+      {trend ? (
+        <div className="relative flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span className="trend" data-direction={trend.direction}>
+            {trend.direction === "same" ? <span aria-hidden>=</span> : <Icon name="forward" className="trend-arrow h-3 w-3" />}
+            <span className="sr-only">{trend.direction === "up" ? "mehr: " : trend.direction === "down" ? "weniger: " : ""}</span>
+            {trend.amount}
+          </span>
+          <span className="text-[11px] font-medium text-muted">{trend.label}</span>
+        </div>
+      ) : null}
+      {hint ? <div className="relative text-xs text-muted">{hint}</div> : null}
     </div>
   );
 }
@@ -290,6 +313,22 @@ export function Segmented<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+const COINS = ["gold", "silver", "bronze"] as const;
+
+/**
+ * The place in a ranking: 1 to 3 as coins of gold, silver and bronze, the rest as a grey disc.
+ * `crown` puts a crown on the gold coin instead of the 1.
+ */
+export function RankBadge({ place, crown = false, className = "" }: { place: number; crown?: boolean; className?: string }) {
+  const coin = COINS[place - 1];
+  return (
+    <span className={`rank ${className}`} data-coin={coin}>
+      {crown && place === 1 ? <Icon name="crown" className="h-[18px] w-[18px]" /> : place}
+      {crown && place === 1 ? <span className="sr-only">1</span> : null}
+    </span>
   );
 }
 

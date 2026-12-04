@@ -1,5 +1,5 @@
 // The period chosen under «Statistiken» and its totals (with or without the time in apps).
-import { addDays } from "../time";
+import { addDays, diffDays, monthKey } from "../time";
 import type { LocalDate } from "../types";
 import type { Library } from "./model";
 import { totalInRange, undatedTime, type Range, type UndatedTime } from "./stats";
@@ -59,4 +59,33 @@ export function periodTotals(
     : { minutes: dated.minutes + undatedMinutes, estimated: dated.estimated };
   const playedDays = new Set(library.days.filter((d) => d.date >= range.from && d.date <= range.to).map((d) => d.date)).size;
   return { undated, undatedMinutes, appMinutes, total, playedDays };
+}
+
+/**
+ * The same stretch of the period before, for a fair comparison: this week so far → last week up
+ * to the same weekday; this month so far → last month up to the same day (at most its last).
+ */
+export function previousStretch(range: Range, period: "week" | "month"): Range {
+  if (period === "week") return { from: addDays(range.from, -7), to: addDays(range.to, -7) };
+  const end = addDays(range.from, -1);
+  const from = `${monthKey(end)}-01`;
+  const to = addDays(from, diffDays(range.from, range.to));
+  return { from, to: to < end ? to : end };
+}
+
+export interface PlayTrend {
+  direction: "up" | "down" | "same";
+  /** now minus before, in minutes */
+  minutes: number;
+}
+
+/** Less than this counts as «as much as before». */
+export const SAME_TREND_MINUTES = 6;
+
+/** The change from `before` to `now`; null when nothing was played in either. */
+export function playTrend(now: number, before: number): PlayTrend | null {
+  if (now === 0 && before === 0) return null;
+  const minutes = now - before;
+  const direction = Math.abs(minutes) < SAME_TREND_MINUTES ? "same" : minutes > 0 ? "up" : "down";
+  return { direction, minutes };
 }

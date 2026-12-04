@@ -18,6 +18,7 @@ Eine neue Session braucht nur den Projektauftrag (Prompt) und diese Datei. Detai
 | – | Sicherheits-Check und Polish | fertig (14.11.2026), keine kritische Lücke, Bericht in `SECURITY.md` |
 | – | Design hell und dunkel | fertig (16.11.2026), «Lesesaal trifft Spielhalle» |
 | – | Redesign «Liquid Arcade», Chronik | fertig (17.11.2026), ersetzt das Design und den Pile of Shame |
+| – | Mehr Details im Design | fertig (04.12.2026), gleiche Linie, feiner ausgearbeitet |
 
 ## Nächster Schritt
 
@@ -26,6 +27,19 @@ Alle Phasen sind gebaut. Offen:
 1. **Marcel:** Nicht gefundene Spiele bei Bedarf im Spiel-Detail über «Anderes Spiel wählen» zuordnen.
 2. **Marcel:** Weitere Switch-Spiele als Video aufnehmen und im Claude-Projekt mit dem Prompt aus `PROMPT-NINTENDO-VIDEO-IMPORT.md` in CSV-Dateien umwandeln; dann in der App importieren.
 3. **Später:** Minecraft-Mods (`ADDING-A-PLATFORM.md`).
+
+## Mehr Details im Design (04.12.2026)
+
+Wunsch von Marcel: das Design verbessern und detailreicher machen. Die Linie «Liquid Arcade» bleibt; feiner ausgearbeitet wurden Oberflächen, Cover, Ranglisten und die beiden Bühnen. Alles in `design.css` (nur Tokens), neue Farben in `tokens.css`.
+
+- **Körnung** (`--grain` in `design.css`, eine Kachel graues Rauschen als SVG): über dem ganzen Hintergrund (`.app-grain` in `AppShell.tsx`, nimmt den Farbwolken das Streifige), auf den Heros (Anmeldung, Chronik) und auf den Bühnen.
+- **Glasrand an Karten** (`.card::before`): ein 1-px-Ring, oben links hell wie einfallendes Licht, unten rechts in der Farbe des Bereichs. Mit Maske ausgeschnitten, einmal gezeichnet. Die Standard-`mask` steht nach der alten `-webkit-mask`, sonst überschreibt Chrome sie und der Verlauf liegt über der ganzen Karte.
+- **Bühnen** («Zuletzt gespielt», Spiel-Detail; `.stage-texture` in `CoverBackdrop`): Körnung, feine Bildschirmzeilen wie am Arcade-Automaten, ein Lichtfleck oben rechts, heller Rand. «Zuletzt gespielt» zeigt die Wochentage unter den 14 Balken, heute hell umrandet. Das Spiel-Detail zeigt sechs Werte statt drei: Spielzeit, Spieltage, Ø pro Spieltag, Erstmals, Zuletzt, Erfolge (mit dünnem Balken). Die Sterne der Bewertung sind auf der dunklen Bühne golden statt braun.
+- **Cover ohne Bild wie eine Spielhülle** (`.cover-blank` in `GameCover`): Band oben mit Controller und drei Lämpchen, ein Muster aus Spiele-Symbolen (`--doodle-white`, zur Mitte ausgeblendet), Initialen und darunter der ganze Titel. Kleine Cover (Listen, Ranglisten, unter 88 px breit) zeigen wie bisher nur die Initialen (`@container`).
+- **Ränge als Münzen** (`RankBadge` in `ui.tsx`, `.rank`, Tokens `--color-coin-*`): Platz 1 bis 3 in Gold, Silber und Bronze, der Rest als graue Scheibe. In «Top 5» (Platz 1 mit Krone), «Top-Spiele» und «Deine seltensten Erfolge».
+- **Plattform-Symbole** (`Glyph`, `PLATFORM_ICON`, `DEVICE_ICON` in `game-ui.tsx`): Plattform- und Geräte-Chips sowie die Anteils-Balken (Übersicht, Statistiken, Spiel-Detail) zeigen ein Symbol auf einer Scheibe in der Farbe der Plattform (Bildschirm, Controller, Switch, Stift; keine Logos). Die Balken glänzen (`.share-bar`).
+- **Kacheln**: Das Icon steht gross und blass als Wasserzeichen in der Ecke (`.stat-watermark`). «Diese Woche» und «Diesen Monat» vergleichen mit derselben Strecke davor (Vorwoche bis zum gleichen Wochentag, Vormonat bis zum gleichen Tag; `previousStretch` und `playTrend` in `src/core/library/period.ts`, getestet), als Pille «↑ 2.1 Std. zur Vorwoche»; unter 6 Min. Unterschied «gleich». Der Vergleich fehlt, solange eine Plattform für die Strecke davor noch keine Tageswerte hatte. «Spiele» nennt die Zahl der durchgespielten.
+- **Gemessen** (Produktions-Build, 6-fach gedrosselte CPU, Handy-Format, Testdaten, alle Cover ohne Bild als schlimmster Fall): Übersicht, Bibliothek und Chronik ganz hinunter und wieder hinauf scrollen, je drei Läufe: kein Bild über 50 ms, längstes 33 ms.
 
 ## Sync hing bei «wartet auf GitHub» (01.12.2026)
 

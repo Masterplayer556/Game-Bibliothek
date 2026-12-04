@@ -160,6 +160,17 @@
 
   /* ---------- Shared by both themes ---------- */
 
+  /* Places 1 to 3 in a ranking: metal coins, the same by day and by night. */
+  --color-coin-gold-a: #ffe58a;
+  --color-coin-gold-b: #f0a000;
+  --color-coin-gold-ink: #5a3a00;
+  --color-coin-silver-a: #f4f6fa;
+  --color-coin-silver-b: #98a2b6;
+  --color-coin-silver-ink: #343b4d;
+  --color-coin-bronze-a: #f6c9a2;
+  --color-coin-bronze-b: #b5693a;
+  --color-coin-bronze-ink: #45210b;
+
   /* Fonts: display for titles and numbers, the system font for everything else */
   --font-display: "Bricolage Grotesque Variable", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
