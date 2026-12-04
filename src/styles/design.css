@@ -11,6 +11,15 @@
   /* A spring with a little overshoot, as in iOS (fallback for browsers without linear()). */
   --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /*
+   * Fine grain, as on printed paper or an old screen: a tile of grey noise, drawn once and
+   * repeated. It takes the banding out of the big soft gradients and gives surfaces some grip.
+   */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  /* The little game symbols of the backdrop, in white: for patterns on coloured surfaces. */
+  --doodle-white: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90' viewBox='0 0 180 180'%3E%3Cg fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 14l11 19H13z'/%3E%3Ccircle cx='92' cy='28' r='9'/%3E%3Cpath d='M142 16l16 16M158 16l-16 16'/%3E%3Crect x='30' y='86' width='18' height='18' rx='3' transform='rotate(12 39 95)'/%3E%3Cpath d='M106 80h8v8h8v8h-8v8h-8v-8h-8v-8h8z'/%3E%3Cpath d='M160 86l3.5 7.2 7.9 1.1-5.7 5.6 1.3 7.8-7-3.7-7 3.7 1.3-7.8-5.7-5.6 7.9-1.1z'/%3E%3Cpath d='M26 168s-10-6-10-13a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 7-10 13-10 13z'/%3E%3Ccircle cx='90' cy='152' r='9'/%3E%3Cpath d='M151 138l-9 14h7l-3 12 10-15h-7z'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 @supports (transition-timing-function: linear(0, 1)) {
@@ -266,6 +275,20 @@
     -webkit-mask-image: linear-gradient(to bottom, black 40%, transparent 85%);
   }
 
+  /* Grain over the whole backdrop: softens the banding of the colour clouds. */
+  .app-grain {
+    position: absolute;
+    inset: 0;
+    background-image: var(--grain);
+    background-size: 160px 160px;
+    mix-blend-mode: overlay;
+    opacity: var(--grain-strength, 0.5);
+  }
+
+  :root[data-theme="dark"] .app-grain {
+    --grain-strength: 0.35;
+  }
+
   /* The grid on the horizon (dark only), in the colour of the section. */
   :root[data-theme="dark"] .app-backdrop::after {
     content: "";
@@ -297,6 +320,34 @@
     box-shadow:
       inset 0 1px 0 var(--color-glass-edge),
       var(--shadow-card);
+  }
+
+  /*
+   * The rim of the glass: light catches the top left edge, the section colour the bottom right
+   * one. A 1px ring cut out with a mask, painted once (no blur, nothing moves).
+   */
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      155deg,
+      var(--color-glass-edge),
+      transparent 32%,
+      transparent 62%,
+      color-mix(in oklab, var(--section, var(--color-accent)) 38%, transparent)
+    );
+    /* The old Safari syntax first; the standard one last wins wherever it is known. */
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
   }
 
   /* A faint wash of the section colour from the top right corner of a card or tile. */
@@ -333,6 +384,24 @@
       0 18px 40px -18px color-mix(in oklab, var(--section) 80%, transparent);
   }
 
+  /* Grain on the gradient, under the content (the hero isolates, so -1 stays inside). */
+  .hero {
+    isolation: isolate;
+  }
+
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-image: var(--grain);
+    background-size: 160px 160px;
+    mix-blend-mode: overlay;
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
   /* Decorative rings in a hero. */
   .hero::after {
     content: "";
@@ -345,6 +414,47 @@
     border: 1.5rem solid rgb(255 255 255 / 0.1);
     box-shadow: 0 0 0 2.25rem rgb(255 255 255 / 0.05);
     pointer-events: none;
+  }
+
+  /*
+   * On a stage (the big dark cards with a game's cover behind them): grain, fine scan lines as
+   * on an arcade screen, a glare in the top corner and a bright rim. Lies over the blurred
+   * cover, under the content.
+   */
+  .stage-texture {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-image:
+      radial-gradient(70% 55% at 88% -8%, rgb(255 255 255 / 0.2), transparent 62%),
+      repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.28),
+      inset 0 0 0 1px rgb(255 255 255 / 0.08);
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background-image: var(--grain);
+      background-size: 160px 160px;
+      mix-blend-mode: overlay;
+      opacity: 0.55;
+    }
+  }
+
+  /* The figures on a stage: small caps labels above the values, on the glass panel. */
+  .stage-facts {
+    & dt {
+      margin-bottom: 0.3rem;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgb(255 255 255 / 0.72);
+      white-space: nowrap;
+    }
   }
 
   /* An icon on a glossy tile of the section gradient, like an app icon. */
@@ -363,6 +473,103 @@
       0 8px 18px -8px color-mix(in oklab, var(--section, var(--color-accent)) 80%, transparent);
   }
 
+  /*
+   * The place in a ranking. 1 to 3 are coins of gold, silver and bronze (a glossy face, a
+   * raised rim), the others a quiet grey disc.
+   */
+  .rank {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: var(--color-muted);
+    background-color: color-mix(in oklab, var(--color-text) 7%, transparent);
+
+    &[data-coin] {
+      color: var(--coin-ink);
+      background:
+        radial-gradient(110% 80% at 30% 12%, rgb(255 255 255 / 0.8), transparent 52%),
+        linear-gradient(150deg, var(--coin-a), var(--coin-b));
+      box-shadow:
+        inset 0 0 0 2px rgb(255 255 255 / 0.4),
+        inset 0 0 0 3.5px color-mix(in oklab, var(--coin-b) 60%, transparent),
+        inset 0 -2px 3px rgb(0 0 0 / 0.2),
+        0 5px 12px -5px var(--coin-b);
+      text-shadow: 0 1px 0 rgb(255 255 255 / 0.45);
+    }
+
+    &[data-coin="gold"] {
+      --coin-a: var(--color-coin-gold-a);
+      --coin-b: var(--color-coin-gold-b);
+      --coin-ink: var(--color-coin-gold-ink);
+    }
+
+    &[data-coin="silver"] {
+      --coin-a: var(--color-coin-silver-a);
+      --coin-b: var(--color-coin-silver-b);
+      --coin-ink: var(--color-coin-silver-ink);
+    }
+
+    &[data-coin="bronze"] {
+      --coin-a: var(--color-coin-bronze-a);
+      --coin-b: var(--color-coin-bronze-b);
+      --coin-ink: var(--color-coin-bronze-ink);
+    }
+  }
+
+  /* The icon of a stat tile, large and faint in its lower right corner. */
+  .stat-watermark {
+    position: absolute;
+    right: 0.55rem;
+    bottom: 0.45rem;
+    width: 3.4rem;
+    height: 3.4rem;
+    color: var(--section-ink, var(--color-accent));
+    opacity: 0.09;
+    rotate: -12deg;
+    pointer-events: none;
+  }
+
+  /* More or less than in the period before: green up, the section's colour down. */
+  .trend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 999px;
+    padding: 0.15rem 0.5rem 0.15rem 0.35rem;
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 1.2;
+    color: var(--color-muted);
+    background-color: color-mix(in oklab, var(--color-text) 6%, transparent);
+
+    &[data-direction="up"] {
+      color: var(--color-success);
+      background-color: color-mix(in oklab, var(--color-success) 13%, transparent);
+    }
+
+    &[data-direction="down"] {
+      color: var(--section-ink, var(--color-accent));
+      background-color: color-mix(in oklab, var(--section, var(--color-accent)) 13%, transparent);
+    }
+
+    &[data-direction="up"] .trend-arrow {
+      rotate: -90deg;
+    }
+
+    &[data-direction="down"] .trend-arrow {
+      rotate: 90deg;
+    }
+  }
+
   /* A small pill: platforms, devices, tags. */
   .chip {
     display: inline-flex;
@@ -376,6 +583,29 @@
     color: var(--color-text);
     background-color: color-mix(in oklab, var(--color-text) 6%, transparent);
     border: 1px solid var(--color-border);
+  }
+
+  /* A platform or console: its symbol in white on a little glossy disc of its colour. */
+  .glyph {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 999px;
+    color: white;
+    background:
+      radial-gradient(100% 70% at 30% 10%, rgb(255 255 255 / 0.45), transparent 60%),
+      var(--glyph);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.25),
+      0 1px 3px -1px color-mix(in oklab, var(--glyph) 80%, black);
+
+    & svg {
+      width: 68%;
+      height: 68%;
+    }
   }
 
   /* ---------- Controls ---------- */
@@ -545,24 +775,119 @@
     display: block;
   }
 
-  /* A game without a picture: a gradient with the initials and a little controller. */
+  /*
+   * A game without a picture: made up like a game case. A band across the top with a little
+   * controller, a pattern of game symbols, the initials and below them the full title.
+   * Small covers (lists) show only the initials. Sized by the cover (cqw).
+   */
   .cover-blank {
+    position: relative;
     display: flex;
     height: 100%;
     width: 100%;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6cqw;
+    gap: 3cqw;
+    padding: 14cqw 8cqw 16cqw;
     color: var(--color-cloth-ink);
     font-family: var(--font-display);
-    font-size: 30cqw;
-    font-weight: 800;
-    letter-spacing: -0.03em;
+    text-align: center;
     background-image:
       radial-gradient(90% 60% at 20% 0%, rgb(255 255 255 / 0.35), transparent 60%),
+      radial-gradient(120% 70% at 50% 120%, rgb(0 0 0 / 0.28), transparent 60%),
       linear-gradient(150deg, var(--cloth-a), var(--cloth-b));
     text-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+    box-shadow: inset 0 0 0 2.5cqw rgb(255 255 255 / 0.07);
+
+    /* The pattern, fading out towards the middle where the initials stand. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: var(--doodle-white);
+      background-size: 56cqw 56cqw;
+      background-position: 6cqw 2cqw;
+      opacity: 0.13;
+      mask-image: radial-gradient(70% 45% at 50% 50%, transparent 30%, black 80%);
+      -webkit-mask-image: radial-gradient(70% 45% at 50% 50%, transparent 30%, black 80%);
+    }
+  }
+
+  .cover-blank-band {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 2cqw;
+    height: 13cqw;
+    padding-left: 6cqw;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.1));
+    border-bottom: 1px solid rgb(255 255 255 / 0.28);
+
+    & svg {
+      width: 8cqw;
+      height: 8cqw;
+      opacity: 0.9;
+    }
+
+    /* Three little lights, as on a console. */
+    &::after {
+      content: "";
+      width: 2.4cqw;
+      height: 2.4cqw;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 0.75);
+      box-shadow:
+        4cqw 0 0 rgb(255 255 255 / 0.5),
+        8cqw 0 0 rgb(255 255 255 / 0.3);
+    }
+  }
+
+  .cover-blank-initials {
+    position: relative;
+    font-size: 27cqw;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+
+  .cover-blank-title {
+    position: relative;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    max-width: 100%;
+    font-family: var(--font-sans);
+    font-size: 8cqw;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    opacity: 0.92;
+    overflow-wrap: anywhere;
+  }
+
+  /* A small cover (lists, rankings): only the initials, as large as before. */
+  @container (max-width: 88px) {
+    .cover-blank {
+      padding: 0;
+      box-shadow: none;
+
+      &::before {
+        display: none;
+      }
+    }
+
+    .cover-blank-band,
+    .cover-blank-title {
+      display: none;
+    }
+
+    .cover-blank-initials {
+      font-size: 30cqw;
+    }
   }
 
   /* The status of a game, as a pill on its cover. Sized by the cover. */
@@ -642,6 +967,21 @@
     background-image:
       linear-gradient(180deg, rgb(255 255 255 / 0.45), transparent 70%),
       linear-gradient(90deg, var(--color-highlight-fill), var(--color-highlight-fill-2));
+  }
+
+  /* A bar of a share chart: glossy, with a fine light edge at its tip. */
+  .share-bar {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background-color: var(--bar);
+    background-image:
+      linear-gradient(180deg, rgb(255 255 255 / 0.38), transparent 55%),
+      linear-gradient(90deg, color-mix(in oklab, var(--bar) 70%, black 8%), var(--bar));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.4),
+      inset -2px 0 0 rgb(255 255 255 / 0.35),
+      0 2px 8px -3px var(--bar);
   }
 
   /* ---------- Tab bar: liquid glass ---------- */

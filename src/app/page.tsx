@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { CoverBackdrop, formatDay, gameHref, GameCover, PlatformBadge, PlatformDots, relativeAge } from "@/components/game-ui";
+import { CoverBackdrop, formatDay, gameHref, GameCover, PLATFORM_ICON, PlatformBadge, PlatformDots, relativeAge } from "@/components/game-ui";
 import { ShareBars } from "@/components/charts";
-import { Icon } from "@/components/Icon";
 import { LibraryGate } from "@/components/LibraryGate";
 import { PlayCalendar } from "@/components/PlayCalendar";
 import { SyncStatusBar } from "@/components/SyncStatusBar";
-import { Card, Figure, Notice, StatTile } from "@/components/ui";
+import { Card, Figure, Notice, RankBadge, StatTile, type Trend } from "@/components/ui";
 import { formatHours, formatMinutes, PLATFORM_LABEL } from "@/core/labels";
-import { countsAppsInTotal, lifetimeByPlatform, rangeEndingToday, topGames, totalInRange } from "@/core/library";
+import { countsAppsInTotal, lifetimeByPlatform, playTrend, previousStretch, rangeEndingToday, topGames, totalInRange, type Range } from "@/core/library";
 import { addDays, dateRange, monthKey, toLocalDate, weekStart } from "@/core/time";
 import type { PlatformId } from "@/core/types";
+
+/** Sunday first, as Date.getUTCDay counts. */
+const WEEKDAY_LETTER = ["S", "M", "D", "M", "D", "F", "S"];
 
 export default function DashboardPage() {
   return (
@@ -22,8 +24,22 @@ export default function DashboardPage() {
         // «App-Zeit mitzählen» (Statistiken): the time figures add the time in apps.
         const withApps = countsAppsInTotal(raw.settings);
         const timeDays = withApps ? [...library.days, ...library.appDays] : library.days;
-        const week = totalInRange(timeDays, { from: weekStart(today), to: today });
-        const month = totalInRange(timeDays, { from: `${monthKey(today)}-01`, to: today });
+        const weekRange = { from: weekStart(today), to: today };
+        const monthRange = { from: `${monthKey(today)}-01`, to: today };
+        const week = totalInRange(timeDays, weekRange);
+        const month = totalInRange(timeDays, monthRange);
+        // Compared with the same stretch before, when every platform already had day data then.
+        const dataSince = Object.values(library.dataSince).sort().at(-1);
+        const trend = (now: number, range: Range, period: "week" | "month"): Trend | null => {
+          const before = previousStretch(range, period);
+          if (!dataSince || dataSince > before.from) return null;
+          const change = playTrend(now, totalInRange(timeDays, before).minutes);
+          if (!change) return null;
+          const unit = period === "week" ? "Vorwoche" : "Vormonat";
+          if (change.direction === "same") return { direction: "same", amount: "gleich", label: `wie ${unit}` };
+          return { direction: change.direction, amount: formatHours(Math.abs(change.minutes)), label: `zur ${unit}` };
+        };
+        const completed = library.games.filter((g) => !g.hidden && g.status === "completed").length;
         const visible = library.games.filter((g) => !g.hidden);
         const totalMinutes = library.games.filter((g) => withApps || !g.hidden).reduce((s, g) => s + g.totalMinutes, 0);
         const top = topGames(library.days, rangeEndingToday(today, 30), 5);
@@ -103,11 +119,24 @@ export default function DashboardPage() {
                         {fortnight.map((d) => (
                           <span
                             key={d.date}
-                            className={`w-2.5 rounded-full sm:w-3.5 ${d.minutes > 0 ? "bg-linear-to-t from-[var(--section)] to-[#ffffff]" : "bg-white/25"}`}
+                            className={`w-2.5 rounded-full sm:w-3.5 ${d.minutes > 0 ? "bg-linear-to-t from-[var(--section)] to-[#ffffff]" : "bg-white/25"} ${
+                              d.date === today ? "shadow-[0_0_0_1.5px_rgb(255_255_255/0.85),0_0_12px_rgb(255_255_255/0.45)]" : ""
+                            }`}
                             style={{ height: d.minutes > 0 ? `${Math.max(14, (d.minutes / fortnightMax) * 100)}%` : "4px" }}
                             title={`${formatDay(d.date)}: ${d.minutes > 0 ? formatMinutes(d.minutes) : "nicht gespielt"}`}
                           />
                         ))}
+                      </div>
+                      {/* The weekday under each bar; today bright, Sundays a little apart. */}
+                      <div aria-hidden className="flex gap-[3px] text-center text-[8.5px] font-bold leading-none">
+                        {fortnight.map((d) => {
+                          const weekday = new Date(`${d.date}T12:00:00Z`).getUTCDay();
+                          return (
+                            <span key={d.date} className={`w-2.5 sm:w-3.5 ${d.date === today ? "text-white" : weekday === 0 ? "text-white/75" : "text-white/45"}`}>
+                              {WEEKDAY_LETTER[weekday]}
+                            </span>
+                          );
+                        })}
                       </div>
                       <div className="text-[11px] font-medium text-white/70">Letzte 14 Tage</div>
                     </div>
@@ -117,9 +146,23 @@ export default function DashboardPage() {
             ) : null}
 
             <section className="grid grid-cols-2 gap-stack sm:grid-cols-4">
-              <StatTile label="Spiele" value={String(visible.length)} icon="library" tone="library" />
-              <StatTile label="Diese Woche" value={formatHours(week.minutes)} hint={week.estimated ? "teilweise geschätzt" : undefined} icon="calendar" tone="stats" />
-              <StatTile label="Diesen Monat" value={formatHours(month.minutes)} hint={month.estimated ? "teilweise geschätzt" : undefined} icon="stats" tone="review" />
+              <StatTile label="Spiele" value={String(visible.length)} hint={completed > 0 ? `${completed} durchgespielt` : undefined} icon="library" tone="library" />
+              <StatTile
+                label="Diese Woche"
+                value={formatHours(week.minutes)}
+                trend={trend(week.minutes, weekRange, "week")}
+                hint={week.estimated ? "teilweise geschätzt" : undefined}
+                icon="calendar"
+                tone="stats"
+              />
+              <StatTile
+                label="Diesen Monat"
+                value={formatHours(month.minutes)}
+                trend={trend(month.minutes, monthRange, "month")}
+                hint={month.estimated ? "teilweise geschätzt" : undefined}
+                icon="stats"
+                tone="review"
+              />
               <StatTile
                 icon="clock"
                 label="Gesamt"
@@ -170,13 +213,7 @@ export default function DashboardPage() {
                     return (
                       <li key={t.gameId}>
                         <Link href={gameHref(game.id)} className="group flex items-center gap-3 rounded-2xl p-1.5 transition-colors hover:bg-section-soft">
-                          <span
-                            className={`num flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base leading-none ${
-                              i === 0 ? "icon-tile" : "bg-[color-mix(in_oklab,var(--color-text)_7%,transparent)] text-muted"
-                            }`}
-                          >
-                            {i === 0 ? <Icon name="crown" className="h-[18px] w-[18px]" /> : i + 1}
-                          </span>
+                          <RankBadge place={i + 1} crown />
                           <GameCover game={game} className={`shrink-0 !rounded-lg ${i === 0 ? "w-14" : "w-11"}`} />
                           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                             <span className="flex items-baseline justify-between gap-3">
@@ -210,6 +247,7 @@ export default function DashboardPage() {
                 shares={lifetimeByPlatform(visible)}
                 label={(k) => PLATFORM_LABEL[k as PlatformId] ?? k}
                 color={(k) => `var(--color-platform-${k})`}
+                icon={(k) => PLATFORM_ICON[k as PlatformId] ?? "gamepad"}
               />
             </Card>
           </>

@@ -16,6 +16,8 @@ import {
   undatedTime,
   countsAppsInTotal,
   periodTotals,
+  playTrend,
+  previousStretch,
   rangeFor,
   readStoredFilter,
   timeToBeatSummary,
@@ -381,5 +383,26 @@ describe("time to beat", () => {
 
   it("sorts short games first, unknown length last", () => {
     expect(filterLibrary(withTimes().games, { sort: "short" }).map((g) => g.id)).toEqual(["g-hk", "g-mc", "g-peg"]);
+  });
+});
+
+describe("previousStretch", () => {
+  it("compares this week so far with last week up to the same weekday", () => {
+    expect(previousStretch({ from: "2026-11-30", to: "2026-12-03" }, "week")).toEqual({ from: "2026-11-23", to: "2026-11-26" });
+  });
+
+  it("compares this month so far with last month up to the same day, at most its last", () => {
+    expect(previousStretch({ from: "2026-12-01", to: "2026-12-04" }, "month")).toEqual({ from: "2026-11-01", to: "2026-11-04" });
+    expect(previousStretch({ from: "2026-03-01", to: "2026-03-31" }, "month")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
+    expect(previousStretch({ from: "2026-01-01", to: "2026-01-15" }, "month")).toEqual({ from: "2025-12-01", to: "2025-12-15" });
+  });
+});
+
+describe("playTrend", () => {
+  it("says up, down or the same, and nothing when nothing was played", () => {
+    expect(playTrend(300, 120)).toEqual({ direction: "up", minutes: 180 });
+    expect(playTrend(60, 240)).toEqual({ direction: "down", minutes: -180 });
+    expect(playTrend(100, 97)).toEqual({ direction: "same", minutes: 3 });
+    expect(playTrend(0, 0)).toBeNull();
   });
 });

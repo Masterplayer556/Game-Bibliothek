@@ -8,7 +8,7 @@ import { toLocalDate } from "@/core/time";
 import type { DeviceKind, PlatformId } from "@/core/types";
 import { ShareBars } from "./charts";
 import { PlaytimeHistory } from "./PlaytimeHistory";
-import { CoverBackdrop, formatDay, GameCover, PlatformBadge, shelfMark, STATUS_LOOK } from "./game-ui";
+import { CoverBackdrop, DEVICE_ICON, formatDay, GameCover, PLATFORM_ICON, PlatformBadge, shelfMark, STATUS_LOOK } from "./game-ui";
 import { LibraryGate } from "./LibraryGate";
 import { Card, Notice } from "./ui";
 import { Achievements } from "./game-detail/Achievements";
@@ -36,6 +36,9 @@ export function GameDetail({ id }: { id: string }) {
         const today = toLocalDate(new Date());
         const gameDays = (game.hidden ? library.appDays : library.days).filter((d) => d.gameId === game.id);
         const totals = deviceTotals(game, game.hidden ? library.appDays : library.days);
+        // Days with a date only: time from before the first sync has none.
+        const playedDays = new Set(gameDays.map((d) => d.date)).size;
+        const perDay = playedDays > 0 ? Math.round(gameDays.reduce((sum, d) => sum + d.minutes, 0) / playedDays) : 0;
 
         return (
           <>
@@ -64,7 +67,7 @@ export function GameDetail({ id }: { id: string }) {
                   {game.rating != null || game.completedOn ? (
                     <span className="text-sm text-white/85">
                       {game.rating != null ? (
-                        <span aria-label={`Bewertung ${game.rating} von ${RATING_MAX}`} className="tracking-wider text-highlight">
+                        <span aria-label={`Bewertung ${game.rating} von ${RATING_MAX}`} className="tracking-wider text-highlight-fill [text-shadow:0_0_10px_rgb(255_184_31/0.55)]">
                           {"★".repeat(game.rating)}
                           <span className="text-white/35">{"★".repeat(RATING_MAX - game.rating)}</span>
                         </span>
@@ -75,23 +78,43 @@ export function GameDetail({ id }: { id: string }) {
                   ) : null}
                 </div>
               </div>
-              <dl className="relative mx-4 mb-4 grid grid-cols-2 gap-3 rounded-[1.25rem] border border-white/15 bg-white/10 p-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.2)] sm:mx-6 sm:mb-6 sm:grid-cols-3">
+              <dl className="stage-facts relative mx-4 mb-4 grid grid-cols-3 gap-x-3 gap-y-4 rounded-[1.25rem] border border-white/15 bg-white/10 p-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.2)] sm:mx-6 sm:mb-6">
                 <div>
-                  <dt className="text-[11px] font-bold uppercase tracking-[0.08em] text-white/75">Spielzeit</dt>
-                  <dd className="num mt-1 text-2xl leading-none" title={formatMinutes(game.totalMinutes)}>
+                  <dt>Spielzeit</dt>
+                  <dd className="num text-[1.4rem] leading-none sm:text-2xl" title={formatMinutes(game.totalMinutes)}>
                     {game.totalMinutes >= 60 ? formatHours(game.totalMinutes) : formatMinutes(game.totalMinutes)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] font-bold uppercase tracking-[0.08em] text-white/75">Zuletzt</dt>
-                  <dd className="mt-1 text-sm font-semibold">{formatDay(game.lastPlayedAt)}</dd>
+                  <dt>Spieltage</dt>
+                  <dd className="num text-[1.4rem] leading-none sm:text-2xl">{playedDays > 0 ? playedDays : "–"}</dd>
+                </div>
+                <div>
+                  <dt title="Durchschnitt pro Tag, an dem gespielt wurde">Ø pro Tag</dt>
+                  <dd className="num text-[1.4rem] leading-none sm:text-2xl" title={playedDays > 0 ? formatMinutes(perDay) : undefined}>
+                    {playedDays > 0 ? (perDay >= 60 ? formatHours(perDay) : formatMinutes(perDay)) : "–"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Erstmals</dt>
+                  <dd className="text-sm font-semibold">{formatDay(game.firstPlayedAt)}</dd>
+                </div>
+                <div>
+                  <dt>Zuletzt</dt>
+                  <dd className="text-sm font-semibold">{formatDay(game.lastPlayedAt)}</dd>
                 </div>
                 {game.achievements ? (
-                  <div className="col-span-2 sm:col-span-1">
-                    <dt className="text-[11px] font-bold uppercase tracking-[0.08em] text-white/75">Erfolge</dt>
-                    <dd className="num mt-1 text-2xl leading-none">
+                  <div>
+                    <dt>Erfolge</dt>
+                    <dd className="num text-[1.4rem] leading-none sm:text-2xl">
                       {game.achievements.unlocked}
                       <span className="text-sm text-white/70"> / {game.achievements.total}</span>
+                    </dd>
+                    <dd aria-hidden className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/20">
+                      <span
+                        className="block h-full rounded-full bg-linear-to-r from-white to-highlight-fill"
+                        style={{ width: `${(game.achievements.unlocked / Math.max(1, game.achievements.total)) * 100}%` }}
+                      />
                     </dd>
                   </div>
                 ) : null}
@@ -111,6 +134,10 @@ export function GameDetail({ id }: { id: string }) {
                   color={(k) => {
                     const [platform, device] = k.split("|");
                     return device ? `var(--color-device-${device})` : `var(--color-platform-${platform})`;
+                  }}
+                  icon={(k) => {
+                    const [platform, device] = k.split("|") as [PlatformId, DeviceKind | ""];
+                    return device ? DEVICE_ICON[device] : PLATFORM_ICON[platform];
                   }}
                 />
               )}

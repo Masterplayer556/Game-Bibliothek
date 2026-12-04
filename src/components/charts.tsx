@@ -4,8 +4,11 @@
 // The bar chart over time needs Recharts and lives in playtime-chart.tsx, loaded only where it
 // is shown (see PlaytimeChart below), so Recharts stays out of the other pages.
 import dynamic from "next/dynamic";
+import type { CSSProperties } from "react";
 import { formatHours, formatMinutes } from "@/core/labels";
 import type { Bucket, Share } from "@/core/library";
+import { Glyph } from "./game-ui";
+import type { IconName } from "./Icon";
 
 const MONTHS = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 
@@ -36,11 +39,14 @@ export function ShareBars({
   shares,
   label,
   color,
+  icon,
   empty = "Keine Daten im gewählten Zeitraum.",
 }: {
   shares: Share[];
   label: (key: string) => string;
   color: (key: string) => string;
+  /** A symbol on a disc of the colour instead of a plain dot (platforms, consoles). */
+  icon?: (key: string) => IconName;
   empty?: string;
 }) {
   if (shares.length === 0) return <p className="text-sm text-muted">{empty}</p>;
@@ -51,14 +57,15 @@ export function ShareBars({
       {shares.map((s) => (
         <li key={s.key} className="grid grid-cols-[6.5rem_1fr_auto] items-center gap-2.5 text-sm">
           <span className="flex min-w-0 items-center gap-2 font-medium">
-            <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color(s.key) }} />
+            {icon ? (
+              <Glyph icon={icon(s.key)} color={color(s.key)} />
+            ) : (
+              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color(s.key) }} />
+            )}
             <span className="truncate">{label(s.key)}</span>
           </span>
           <span className="h-3 overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--color-text)_8%,transparent)]">
-            <span
-              className="block h-full rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]"
-              style={{ width: `${Math.max(2, (s.minutes / max) * 100)}%`, background: color(s.key) }}
-            />
+            <span className="share-bar" style={{ width: `${Math.max(2, (s.minutes / max) * 100)}%`, "--bar": color(s.key) } as CSSProperties} />
           </span>
           <span className="text-xs font-semibold tabular-nums text-muted" title={formatMinutes(s.minutes)}>
             {formatHours(s.minutes)} · {Math.round((s.minutes / total) * 100)} %

@@ -6,7 +6,7 @@ import { memo, type CSSProperties, type SyntheticEvent } from "react";
 import { DEVICE_LABEL, formatHours, formatMinutes, PLATFORM_LABEL, STATUS_LABEL } from "@/core/labels";
 import type { LibraryGame } from "@/core/library";
 import type { DeviceKind, GameStatus, PlatformId } from "@/core/types";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
 /** The wide Steam header for an upright Steam cover address; other addresses stay as they are. */
 export function steamHeaderFor(src: string): string {
@@ -129,8 +129,11 @@ export function GameCover({
         </>
       ) : (
         <div aria-hidden className="cover-blank" style={clothStyle(game.title)}>
-          <span>{initials(game.title)}</span>
-          <Icon name="gamepad" className="h-[18cqw] w-[18cqw] opacity-70" />
+          <span className="cover-blank-band">
+            <Icon name="gamepad" />
+          </span>
+          <span className="cover-blank-initials">{initials(game.title)}</span>
+          <span className="cover-blank-title">{game.title}</span>
         </div>
       )}
       {favorite ? (
@@ -157,14 +160,37 @@ export function CoverBackdrop({ game }: { game: Pick<LibraryGame, "title" | "cov
         <div className="h-full w-full bg-linear-to-br from-[var(--cloth-a)] to-[var(--cloth-b)] opacity-70" style={clothStyle(game.title)} />
       )}
       <div className="absolute inset-0 bg-linear-to-b from-black/10 via-black/30 to-black/65" />
+      <div className="stage-texture" />
     </div>
+  );
+}
+
+/** A symbol per platform and console (generic shapes, no logos). */
+export const PLATFORM_ICON: Record<PlatformId, IconName> = { steam: "monitor", psn: "gamepad", nintendo: "switch", manual: "pencil" };
+
+export const DEVICE_ICON: Record<DeviceKind, IconName> = {
+  pc: "monitor",
+  ps5: "gamepad",
+  ps4: "gamepad",
+  switch1: "switch",
+  switch2: "switch",
+  xbox360: "gamepad",
+  other: "gamepad",
+};
+
+/** A small disc in the colour of a platform or console with its symbol in white. */
+export function Glyph({ icon, color, className = "" }: { icon: IconName; color: string; className?: string }) {
+  return (
+    <span aria-hidden className={`glyph ${className}`} style={{ "--glyph": color } as CSSProperties}>
+      <Icon name={icon} />
+    </span>
   );
 }
 
 export function PlatformBadge({ platform, onDark = false }: { platform: PlatformId; onDark?: boolean }) {
   return (
     <span className={`chip ${onDark ? "!border-white/25 !bg-white/15 !text-white" : ""}`}>
-      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: `var(--color-platform-${platform})`, boxShadow: "0 0 0 1.5px rgb(255 255 255 / 0.5)" }} />
+      <Glyph icon={PLATFORM_ICON[platform]} color={`var(--color-platform-${platform})`} />
       {PLATFORM_LABEL[platform]}
     </span>
   );
@@ -173,7 +199,7 @@ export function PlatformBadge({ platform, onDark = false }: { platform: Platform
 export function DeviceBadge({ kind, onDark = false }: { kind: DeviceKind; onDark?: boolean }) {
   return (
     <span className={`chip ${onDark ? "!border-white/25 !bg-white/15 !text-white" : ""}`}>
-      <span aria-hidden className="h-2 w-2 rounded-[3px]" style={{ background: `var(--color-device-${kind})`, boxShadow: "0 0 0 1.5px rgb(255 255 255 / 0.5)" }} />
+      <Glyph icon={DEVICE_ICON[kind]} color={`var(--color-device-${kind})`} />
       {DEVICE_LABEL[kind]}
     </span>
   );
