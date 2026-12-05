@@ -148,7 +148,7 @@ Alle Tabellen haben `user_id` und RLS (`user_id = auth.uid()` plus Prüfung der 
 | `platform_credentials` | Verschlüsselte Tokens | RLS an, **keine** Policy: aus dem Browser unlesbar |
 | `sync_runs` | Protokoll: Modus, Adapter, Status, Start, Ende, Ergebnis pro Adapter | |
 | `metadata_cache` | Zwischengespeicherte IGDB-Antworten | Phase 7 |
-| `app_settings` | Einstellungen, z. B. Grenze für «Selten» (`rareLimit`) | |
+| `app_settings` | Einstellungen, z. B. Grenze für «Selten» (`rareLimit`); in `device_prefs` die Gerätesicherung: Hell/Dunkel und Regal/Liste pro Geräteart (`src/lib/device-backup.ts`, Migration 0008) | |
 
 ### Warum eine eigene `devices`-Tabelle?
 Im Auftrag steht das Gerät an `platform_games`. Bei Nintendo reicht das nicht: Dasselbe Spiel kann auf Switch 1 **und** Switch 2 laufen. Darum hängt das Gerät an den Tagesdaten. Für Steam, PS5 und manuelle Spiele bleibt zusätzlich `platform_games.device_kind` als fester Wert.

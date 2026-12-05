@@ -1,9 +1,11 @@
-// Light or dark: follows the device unless I pick one. The choice lives in this browser only.
+// Light or dark: follows the device unless I pick one. The choice lives in this browser (and in
+// the device backup, so it comes back after the app was removed: see device-backup.ts).
 export type ThemeChoice = "auto" | "light" | "dark";
 export type Theme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "gb-theme";
-const CHANGE_EVENT = "gb-theme-change";
+export const THEME_CHANGE_EVENT = "gb-theme-change";
+const CHANGE_EVENT = THEME_CHANGE_EVENT;
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 /** The page background per theme (--color-bg in src/styles/tokens.css): the browser bar's colour. */
