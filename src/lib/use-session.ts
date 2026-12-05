@@ -2,6 +2,7 @@
 
 import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
+import { initDeviceBackup } from "./device-backup";
 import { clearCache, storedSession } from "./offline-cache";
 import { AUTH_STORAGE_KEY, getSupabase, isSupabaseConfigured } from "./supabase";
 
@@ -13,6 +14,8 @@ export function useSession(): Session | null | undefined {
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
+    // Before the login is read: is this a freshly set up device (device backup)?
+    initDeviceBackup();
     const supabase = getSupabase();
     supabase.auth.getSession().then(({ data, error }) => {
       // Without a connection an expired access token cannot be refreshed: the client reports no

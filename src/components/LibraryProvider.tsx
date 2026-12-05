@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { dedupeSharedTrophyLists } from "@/core/achievements";
 import { buildLibrary, type Library, type RawData } from "@/core/library";
 import { loadRawData, loadRawParts, ReloadOrder, type RawPart } from "@/lib/library-data";
+import { startDeviceBackup } from "@/lib/device-backup";
 import { readCache, writeCache } from "@/lib/offline-cache";
 import { getSupabase } from "@/lib/supabase";
 import { errorMessage } from "@/lib/errors";
@@ -107,6 +108,11 @@ export function LibraryProvider({ session, children }: { session: Session; child
       window.removeEventListener("online", onOnline);
     };
   }, [reload, show, userId]);
+
+  // Light/dark and shelf/list: kept in the database too, brought back after a fresh install.
+  useEffect(() => {
+    startDeviceBackup(getSupabase(), userId);
+  }, [userId]);
 
   // A login refreshed after a failed load (e.g. it had expired while offline): try again.
   const failedRef = useRef(false);

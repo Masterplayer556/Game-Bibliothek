@@ -8,9 +8,10 @@ import { Card, fieldClass, Notice, Segmented } from "@/components/ui";
 import { DEVICE_LABEL, PLATFORM_LABEL, STATUS_LABEL } from "@/core/labels";
 import { allGenres, filterLibrary, readStoredFilter, type LibraryFilter, type LibraryGame, type SortKey } from "@/core/library";
 import { DEVICE_KINDS, GAME_STATUSES, PLATFORM_IDS, type DeviceKind, type GameStatus, type PlatformId } from "@/core/types";
+import { backupSoon } from "@/lib/device-backup";
+import { LIBRARY_VIEW_EVENT, readLibraryView, saveLibraryView, type LibraryView } from "@/lib/library-view";
 
-type View = "shelf" | "list";
-const VIEW_KEY = "gb-library-view";
+type View = LibraryView;
 /** Search, filters and sort order: kept for this visit (back from a game finds them again). */
 const FILTER_KEY = "gb-library-filter";
 
@@ -67,21 +68,17 @@ function LibraryView({ all }: { all: readonly LibraryGame[] }) {
   }, [filter]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilters = [filter.platform, filter.device, filter.genre, filter.status, filter.favorite].filter(Boolean).length;
-  // Shelf or list: remembered in this browser.
-  const [view, setView] = useState<View>(() => {
-    try {
-      return typeof window !== "undefined" && localStorage.getItem(VIEW_KEY) === "list" ? "list" : "shelf";
-    } catch {
-      return "shelf";
-    }
-  });
+  // Shelf or list: remembered in this browser (and in the device backup).
+  const [view, setView] = useState<View>(readLibraryView);
+  useEffect(() => {
+    const onRestored = () => setView(readLibraryView());
+    window.addEventListener(LIBRARY_VIEW_EVENT, onRestored);
+    return () => window.removeEventListener(LIBRARY_VIEW_EVENT, onRestored);
+  }, []);
   const chooseView = (next: View) => {
     setView(next);
-    try {
-      localStorage.setItem(VIEW_KEY, next);
-    } catch {
-      // Without storage the choice holds until the page is closed.
-    }
+    saveLibraryView(next);
+    backupSoon();
   };
   // Filtering and sorting run only when the games or the filter change; while typing, the
   // shelf follows the search box a moment later so the input stays responsive.

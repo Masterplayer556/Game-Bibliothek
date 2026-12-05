@@ -106,7 +106,7 @@ Wunsch von Marcel: ein Design für hell und eines für dunkel, das zum Namen pas
 
 - **Idee**: Tinte und Messing. Wörter gehören der Bibliothek (Serifenschrift Fraunces für Titel), Zahlen gehören dem Spiel (Pixelschrift Jersey 15 für Kennzahlen und Ränge). Cover sind gebundene Bücher (Buchrücken-Kante) und stehen auf einem Regalbrett; Spiele ohne Cover bekommen einen Leineneinband mit goldenen Initialen; Favoriten ein Lesezeichen-Band; Karten sind Karteikarten mit gestrichelter Pixel-Linie; die Navigation sind Registerreiter; Knöpfe drücken sich wie Tasten; Fortschritt in zehn Blöcken, bei 100 % in Messing. Im Spiel-Detail steht eine Signatur wie auf einem Buchrücken (Plattform · Jahr · Titel, «o. J.» ohne Jahr).
 - **Hell und dunkel sind dasselbe Design**: nur die Farben in `src/styles/tokens.css` unterscheiden sich (oberer Block hell: Papier und Tintenblau; unterer Block `:root[data-theme="dark"]`: Nachtblau und leuchtendes Blau; Messing in beiden). Sonderformen (Buch, Regal, Taste …) stehen in `src/styles/design.css` und nutzen nur Tokens.
-- **Umschalten**: drei Knöpfe oben rechts (wie das Gerät / hell / dunkel), `src/components/ThemeToggle.tsx` und `src/lib/theme.ts`. Die Wahl liegt nur im Browser (`localStorage`, Schlüssel `gb-theme`); ein kleines Skript im `<head>` setzt `data-theme` vor dem ersten Bild.
+- **Umschalten**: drei Knöpfe oben rechts (wie das Gerät / hell / dunkel), `src/components/ThemeToggle.tsx` und `src/lib/theme.ts`. Die Wahl liegt im Browser (`localStorage`, Schlüssel `gb-theme`) und in der Gerätesicherung (siehe unten); ein kleines Skript im `<head>` setzt `data-theme` vor dem ersten Bild.
 - **Schriften** liegen im Projekt (`@fontsource-variable/fraunces`, `@fontsource/jersey-15`), es gibt keine Anfrage an einen Schriften-Dienst.
 - **Logo**: Buch mit goldenem Steuerkreuz (`src/components/Logo.tsx`, als Favicon `src/app/icon.svg` mit denselben Farben fest eingetragen).
 - **Diagramme**: Die acht Plattform- und Gerätefarben haben pro Theme eigene, geprüfte Stufen; der Spielzeit-Verlauf nutzt die Akzentfarbe (`--color-chart-bar`).
@@ -126,7 +126,7 @@ Wunsch von Marcel: ein Design für hell und eines für dunkel, das zum Namen pas
 **Dritte Runde** (alle Ideen aus der zweiten Runde, von Marcel bestätigt; die Farbe pro Bereich bleibt):
 
 - **Spieltage-Kalender antippbar**: Ein Tag zeigt darunter die Spiele dieses Tages mit Zeit und Link. Auf dem Handy gibt es keine halb abgeschnittenen Wochen mehr.
-- **Bibliothek als Regal oder Liste** (Schalter «Ansicht», gemerkt im Browser unter `gb-library-view`); die Liste zeigt Cover, Plattformen, Status, zuletzt gespielt und Spielzeit.
+- **Bibliothek als Regal oder Liste** (Schalter «Ansicht», gemerkt im Browser unter `gb-library-view` und in der Gerätesicherung); die Liste zeigt Cover, Plattformen, Status, zuletzt gespielt und Spielzeit.
 - **Seltene Erfolge**: Marke «Selten», wenn weniger als 10 % der Spieler ihn haben (`RARE_PERCENT` in `src/components/ui.tsx`), für Steam und PlayStation.
 - **Rückblick**: jede Karte mit Farbverlauf und Icon in ihrer Farbe; Cover auf der Startkarte (Top 3 gefächert), in den Top 5, beim Rekordtag und bei «Neu angefangen». Beim Speichern als Bild wird ein Cover weggelassen, wenn sein Server den Abruf verweigert (`imagePlaceholder` in `src/lib/export-image.ts`); mit echten Covern von Steam, Sony und IGDB noch nicht ausprobiert.
 
