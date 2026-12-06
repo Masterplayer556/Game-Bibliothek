@@ -1061,6 +1061,25 @@
       0 2px 8px -3px var(--bar);
   }
 
+  /*
+   * A day of «Top-Tage»: its length next to the longest day, one glossy segment per game in the
+   * colour of its platform (set inline), with a hairline gap between them.
+   */
+  .day-bar {
+    display: flex;
+    gap: 2px;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+
+    & > span {
+      flex-basis: 0;
+      min-width: 3px;
+      background-image: linear-gradient(180deg, rgb(255 255 255 / 0.4), transparent 60%);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
+    }
+  }
+
   /* ---------- Tab bar: liquid glass ---------- */
 
   .tabbar {

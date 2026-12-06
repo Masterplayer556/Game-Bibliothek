@@ -194,3 +194,58 @@ export function recordDay(days: readonly GameDay[]): { date: LocalDate; minutes:
   }
   return best;
 }
+
+/** One game on a day of `topDays`. */
+export interface DayGame {
+  gameId: string;
+  minutes: number;
+  estimated: boolean;
+  /** Where it was played longest that day (for its colour). */
+  platform: PlatformId;
+}
+
+export interface TopDay {
+  date: LocalDate;
+  /** All games of the day added up. */
+  minutes: number;
+  estimated: boolean;
+  /** Longest first. */
+  games: DayGame[];
+}
+
+/**
+ * The days with the most playtime in a range, all games of a day added up: longest first, the
+ * earlier of two equally long days first (as with `recordDay`). Days without playtime are left
+ * out. Each day lists its games, longest first.
+ */
+export function topDays(days: readonly GameDay[], range: Range, limit: number): TopDay[] {
+  const byDate = new Map<LocalDate, Map<string, { minutes: number; estimated: boolean; byPlatform: Map<PlatformId, number> }>>();
+  for (const d of days) {
+    if (d.minutes <= 0 || !inRange(d.date, range)) continue;
+    const games = byDate.get(d.date) ?? new Map();
+    const entry = games.get(d.gameId) ?? { minutes: 0, estimated: false, byPlatform: new Map<PlatformId, number>() };
+    entry.minutes += d.minutes;
+    entry.estimated ||= d.estimated;
+    entry.byPlatform.set(d.platform, (entry.byPlatform.get(d.platform) ?? 0) + d.minutes);
+    games.set(d.gameId, entry);
+    byDate.set(d.date, games);
+  }
+  const out: TopDay[] = [];
+  for (const [date, games] of byDate) {
+    const list: DayGame[] = [...games].map(([gameId, g]) => ({
+      gameId,
+      minutes: g.minutes,
+      estimated: g.estimated,
+      platform: [...g.byPlatform].sort((a, b) => b[1] - a[1])[0]![0],
+    }));
+    list.sort((a, b) => b.minutes - a.minutes || a.gameId.localeCompare(b.gameId));
+    out.push({
+      date,
+      minutes: list.reduce((sum, g) => sum + g.minutes, 0),
+      estimated: list.some((g) => g.estimated),
+      games: list,
+    });
+  }
+  out.sort((a, b) => b.minutes - a.minutes || (a.date < b.date ? -1 : 1));
+  return out.slice(0, limit);
+}
