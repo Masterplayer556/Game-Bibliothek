@@ -76,6 +76,8 @@
   --color-medal-silver: #8a93a6;
   --color-medal-gold: #e0a400;
   --color-medal-platinum: #6c8cff;
+  /* Text in platinum («Komplett»), readable on the cards. */
+  --color-platinum-ink: #4a5ab4;
 
   /* Glyphs on a coloured tile */
   --color-on-section: #ffffff;
@@ -171,6 +173,16 @@
   --color-coin-bronze-b: #b5693a;
   --color-coin-bronze-ink: #45210b;
 
+  /*
+   * All achievements of a game: platinum, a cool silver with a blue sheen (bars and rings).
+   * Deeper by day so it stands out on the white cards; the dark block has the bright values.
+   */
+  --color-platinum-1: #6f7fc4;
+  --color-platinum-2: #dde4ff;
+  --color-platinum-3: #8c9be0;
+  --color-platinum-4: #c3cdf8;
+  --color-platinum-glow: #4a5ab459;
+
   /* Fonts: display for titles and numbers, the system font for everything else */
   --font-display: "Bricolage Grotesque Variable", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -250,6 +262,12 @@
   --color-medal-silver: #c3cad8;
   --color-medal-gold: #ffc94d;
   --color-medal-platinum: #a9bdff;
+  --color-platinum-ink: #c6d0ff;
+  --color-platinum-1: #8e9cd6;
+  --color-platinum-2: #eef2ff;
+  --color-platinum-3: #aab7ee;
+  --color-platinum-4: #dbe2ff;
+  --color-platinum-glow: #aab7eed9;
 
   --color-on-section: #ffffff;
 

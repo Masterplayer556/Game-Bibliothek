@@ -112,7 +112,9 @@ export function GameDetail({ id }: { id: string }) {
                     </dd>
                     <dd aria-hidden className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/20">
                       <span
-                        className="block h-full rounded-full bg-linear-to-r from-white to-highlight-fill"
+                        className={`block h-full rounded-full bg-linear-to-r ${
+                          game.achievements.unlocked >= game.achievements.total ? "from-platinum-1 via-platinum-2 to-platinum-3" : "from-white to-highlight-fill"
+                        }`}
                         style={{ width: `${(game.achievements.unlocked / Math.max(1, game.achievements.total)) * 100}%` }}
                       />
                     </dd>

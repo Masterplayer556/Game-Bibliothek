@@ -6,7 +6,16 @@ import { LibraryGate } from "@/components/LibraryGate";
 import { Icon } from "@/components/Icon";
 import { Card, fieldClass, Notice, Segmented } from "@/components/ui";
 import { DEVICE_LABEL, PLATFORM_LABEL, STATUS_LABEL } from "@/core/labels";
-import { allGenres, filterLibrary, readStoredFilter, type LibraryFilter, type LibraryGame, type SortKey } from "@/core/library";
+import {
+  allGenres,
+  filterLibrary,
+  PLAYTIME_BANDS,
+  readStoredFilter,
+  type LibraryFilter,
+  type LibraryGame,
+  type PlaytimeBand,
+  type SortKey,
+} from "@/core/library";
 import { DEVICE_KINDS, GAME_STATUSES, PLATFORM_IDS, type DeviceKind, type GameStatus, type PlatformId } from "@/core/types";
 import { backupSoon } from "@/lib/device-backup";
 import { LIBRARY_VIEW_EVENT, readLibraryView, saveLibraryView, type LibraryView } from "@/lib/library-view";
@@ -31,6 +40,14 @@ const SORT_LABEL: Record<SortKey, string> = {
   releaseYear: "Erscheinungsjahr",
   rating: "Bewertung",
   short: "Kurze Spiele zuerst",
+};
+const PLAYTIME_LABEL: Record<PlaytimeBand, string> = {
+  never: "Nie gespielt",
+  under1: "Unter 1 Std.",
+  "1to10": "1 bis 10 Std.",
+  "10to50": "10 bis 50 Std.",
+  "50to100": "50 bis 100 Std.",
+  over100: "Über 100 Std.",
 };
 const VIEWS: { id: View; label: string }[] = [
   { id: "shelf", label: "Raster" },
@@ -67,7 +84,7 @@ function LibraryView({ all }: { all: readonly LibraryGame[] }) {
     }
   }, [filter]);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const activeFilters = [filter.platform, filter.device, filter.genre, filter.status, filter.favorite].filter(Boolean).length;
+  const activeFilters = [filter.platform, filter.device, filter.genre, filter.status, filter.playtime, filter.favorite].filter(Boolean).length;
   // Shelf or list: remembered in this browser (and in the device backup).
   const [view, setView] = useState<View>(readLibraryView);
   useEffect(() => {
@@ -122,7 +139,7 @@ function LibraryView({ all }: { all: readonly LibraryGame[] }) {
         <div
           id="filter"
           hidden={!filtersOpen}
-          className="card anim-drop-in grid grid-cols-2 gap-2 !rounded-[1.4rem] p-3 sm:grid-cols-5"
+          className="card anim-drop-in grid grid-cols-2 gap-2 !rounded-[1.4rem] p-3 sm:grid-cols-3"
         >
           <select className={fieldClass} aria-label="Plattform" value={filter.platform ?? ""} onChange={(e) => set({ platform: e.target.value as PlatformId | "" })}>
             <option value="">Alle Plattformen</option>
@@ -149,12 +166,18 @@ function LibraryView({ all }: { all: readonly LibraryGame[] }) {
             ))}
             <option value="none">Ohne Status</option>
           </select>
+          <select className={fieldClass} aria-label="Spielzeit" value={filter.playtime ?? ""} onChange={(e) => set({ playtime: e.target.value as PlaytimeBand | "" })}>
+            <option value="">Jede Spielzeit</option>
+            {PLAYTIME_BANDS.map((b) => (
+              <option key={b} value={b}>{PLAYTIME_LABEL[b]}</option>
+            ))}
+          </select>
           <select className={fieldClass} aria-label="Sortierung" value={filter.sort} onChange={(e) => set({ sort: e.target.value as SortKey })}>
             {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
               <option key={k} value={k}>{SORT_LABEL[k]}</option>
             ))}
           </select>
-          <label className="col-span-2 flex items-center gap-2 text-sm sm:col-span-5">
+          <label className="col-span-2 flex items-center gap-2 text-sm sm:col-span-3">
             <input type="checkbox" checked={filter.favorite ?? false} onChange={(e) => set({ favorite: e.target.checked })} />
             Nur Favoriten
           </label>
@@ -163,7 +186,7 @@ function LibraryView({ all }: { all: readonly LibraryGame[] }) {
           <button
             type="button"
             className="link self-start text-sm"
-            onClick={() => set({ platform: "", device: "", genre: "", status: "", favorite: false })}
+            onClick={() => set({ platform: "", device: "", genre: "", status: "", playtime: "", favorite: false })}
           >
             Filter zurücksetzen
           </button>

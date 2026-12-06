@@ -117,7 +117,7 @@ export default function AchievementsPage() {
                             <SegmentedProgress value={done} max={of} label={`Erfolge ${game.title}`} />
                             <span className="flex justify-between gap-2 text-[11px] text-muted">
                               <span className="truncate">{on.map((p) => ACHIEVEMENT_PLATFORM_LABEL[p] ?? PLATFORM_LABEL[p]).join(" + ")}</span>
-                              <span className={`shrink-0 font-semibold ${done >= of ? "text-highlight" : ""}`}>
+                              <span className={`shrink-0 font-semibold ${done >= of ? "text-platinum-ink" : ""}`}>
                                 {done >= of ? "Komplett" : `${Math.floor((done / of) * 100)} % · ${of - done} offen`}
                               </span>
                             </span>

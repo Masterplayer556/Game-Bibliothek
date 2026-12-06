@@ -4,12 +4,13 @@
 // Tapping a square shows what was played that day. Narrow screens scroll the weeks sideways;
 // the newest week (today) starts in view on the right.
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { formatMinutes } from "@/core/labels";
-import type { GameDay, LibraryGame } from "@/core/library";
+import { recordDay, type GameDay, type LibraryGame } from "@/core/library";
 import { addDays, weekStart } from "@/core/time";
 import type { LocalDate } from "@/core/types";
 import { gameHref, GameCover } from "./game-ui";
+import { Icon } from "./Icon";
 import { IconButton } from "./ui";
 
 const MONTHS = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
@@ -65,9 +66,16 @@ export function PlayCalendar({
   const [selected, setSelected] = useState<LocalDate | null>(null);
   // How many windows back from today: 0 shows the weeks up to today, 1 the weeks before those …
   const [back, setBack] = useState(0);
+  // The day with the most playtime of all: it wears a crown, wherever the window is.
+  const record = useMemo(() => recordDay(days), [days]);
+  // Set by «Rekordtag»: the day to bring into view after the next render (instead of today).
+  const jumpTo = useRef<LocalDate | null>(null);
+  const [jumps, setJumps] = useState(0);
 
-  const last = back === 0 ? today : addDays(weekStart(today), -back * weeks * 7 + 6);
-  const first = addDays(weekStart(last), -(weeks - 1) * 7);
+  const windowEnd = (n: number) => (n === 0 ? today : addDays(weekStart(today), -n * weeks * 7 + 6));
+  const windowStart = (n: number) => addDays(weekStart(windowEnd(n)), -(weeks - 1) * 7);
+  const last = windowEnd(back);
+  const first = windowStart(back);
   const earliest = days.reduce<LocalDate>((min, d) => (d.date < min ? d.date : min), today);
   const canGoBack = earliest < first;
   const minutesOn = new Map<LocalDate, number>();
@@ -75,11 +83,30 @@ export function PlayCalendar({
     if (d.date >= first && d.date <= last) minutesOn.set(d.date, (minutesOn.get(d.date) ?? 0) + d.minutes);
   }
   // Show the newest week first: scrolled to the right end, also after «Früher» / «Später».
+  // After «Rekordtag» the record day is brought to the middle instead.
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, [back, weeks, today]);
+    if (!el) return;
+    const cell = jumpTo.current ? el.querySelector<HTMLElement>(`[data-date="${jumpTo.current}"]`) : null;
+    jumpTo.current = null;
+    if (!cell) {
+      el.scrollLeft = el.scrollWidth;
+      return;
+    }
+    const box = el.getBoundingClientRect();
+    const at = cell.getBoundingClientRect();
+    el.scrollLeft += at.left + at.width / 2 - (box.left + box.width / 2);
+  }, [back, weeks, today, jumps]);
+  const showRecord = () => {
+    if (!record) return;
+    let n = 0;
+    while (n < 100 && windowStart(n) > record.date) n++;
+    jumpTo.current = record.date;
+    setBack(n);
+    setSelected(record.date);
+    setJumps((j) => j + 1);
+  };
   const move = (by: number) => {
     setBack((b) => Math.max(0, b + by));
     setSelected(null);
@@ -162,11 +189,13 @@ export function PlayCalendar({
                   data-date={date}
                   aria-pressed={selected === date}
                   onClick={() => toggle(date)}
-                  className={`h-3 w-3 rounded-[3.5px] ${selected === date ? "heat-selected outline-2 outline-offset-1" : ""}`}
+                  className={`h-3 w-3 rounded-[3.5px] ${selected === date ? "heat-selected outline-2 outline-offset-1" : ""} ${date === record?.date ? "heat-record" : ""}`}
                   style={heatStyle(heatLevel(minutesOn.get(date) ?? 0))}
-                  title={`${label(date)}: ${minutesOn.has(date) ? formatMinutes(minutesOn.get(date)!) : "nicht gespielt"}`}
-                  aria-label={`${label(date)}: ${minutesOn.has(date) ? formatMinutes(minutesOn.get(date)!) : "nicht gespielt"}`}
-                />
+                  title={`${label(date)}: ${minutesOn.has(date) ? formatMinutes(minutesOn.get(date)!) : "nicht gespielt"}${date === record?.date ? " · Rekordtag" : ""}`}
+                  aria-label={`${label(date)}: ${minutesOn.has(date) ? formatMinutes(minutesOn.get(date)!) : "nicht gespielt"}${date === record?.date ? ", Rekordtag" : ""}`}
+                >
+                  {date === record?.date ? <Icon name="crown" className="heat-crown" /> : null}
+                </button>
               ),
             )}
           </div>
@@ -188,6 +217,15 @@ export function PlayCalendar({
               </span>
               <IconButton icon="forward" label="Nächster Tag" disabled={selected >= last} onClick={() => step(1)} />
             </div>
+            {selected === record?.date ? (
+              <p className="flex items-center gap-2 text-xs text-muted">
+                <span className="record-chip">
+                  <Icon name="crown" className="h-3 w-3" />
+                  Rekordtag
+                </span>
+                An keinem Tag hast du länger gespielt.
+              </p>
+            ) : null}
             {playedGames.length === 0 ? (
               <p className="text-sm text-muted">An diesem Tag ist keine Spielzeit erfasst.</p>
             ) : (
@@ -219,6 +257,15 @@ export function PlayCalendar({
         <span>
           An <span className="num text-sm text-text">{minutesOn.size}</span> Tagen gespielt · Tag antippen für Details
         </span>
+        {record ? (
+          <button type="button" onClick={showRecord} className="record-link basis-full" title="Zum Tag mit der meisten Spielzeit">
+            <Icon name="crown" className="record-link-crown h-4 w-4" />
+            <span>
+              Rekordtag: <span className="font-semibold text-text">{weekday(record.date)}, {label(record.date)}</span> ·{" "}
+              <span className="num text-sm text-text">{formatMinutes(record.minutes)}</span>
+            </span>
+          </button>
+        ) : null}
         <span className="flex items-center gap-1.5">
           0
           <span className="heat-screen heat-legend flex items-center gap-1">
