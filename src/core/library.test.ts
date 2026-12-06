@@ -22,6 +22,7 @@ import {
   previousStretch,
   recordDay,
   rangeFor,
+  topDays,
   readStoredFilter,
   timeToBeatSummary,
   type ConnectionRow,
@@ -439,5 +440,44 @@ describe("recordDay", () => {
     expect(recordDay([day("a", "2026-05-02", 120), day("b", "2026-04-01", 120)])).toEqual({ date: "2026-04-01", minutes: 120 });
     expect(recordDay([day("a", "2026-05-02", 0)])).toBeNull();
     expect(recordDay([])).toBeNull();
+  });
+});
+
+describe("topDays", () => {
+  const day = (gameId: string, date: string, minutes: number, platform = "nintendo", estimated = false) =>
+    ({ gameId, platform, deviceKind: "switch1", date, minutes, estimated }) as Parameters<typeof topDays>[0][number];
+  const everything = { from: "2000-01-01", to: "2099-12-31" };
+
+  it("adds up the games of each day, longest day first, with its games longest first", () => {
+    const days = [
+      day("a", "2026-01-03", 100),
+      day("b", "2026-01-03", 150),
+      day("a", "2026-01-03", 30, "steam"),
+      day("a", "2026-02-10", 200, "nintendo", true),
+      day("c", "2026-03-01", 0),
+    ];
+    expect(topDays(days, everything, 10)).toEqual([
+      {
+        date: "2026-01-03",
+        minutes: 280,
+        estimated: false,
+        games: [
+          { gameId: "b", minutes: 150, estimated: false, platform: "nintendo" },
+          { gameId: "a", minutes: 130, estimated: false, platform: "nintendo" },
+        ],
+      },
+      { date: "2026-02-10", minutes: 200, estimated: true, games: [{ gameId: "a", minutes: 200, estimated: true, platform: "nintendo" }] },
+    ]);
+  });
+
+  it("keeps to the range and the limit, the earlier of two equal days first", () => {
+    const days = [day("a", "2026-05-02", 120), day("b", "2026-04-01", 120), day("a", "2026-03-01", 60), day("a", "2025-12-31", 500)];
+    expect(topDays(days, { from: "2026-01-01", to: "2026-12-31" }, 2).map((d) => d.date)).toEqual(["2026-04-01", "2026-05-02"]);
+    expect(topDays([], everything, 5)).toEqual([]);
+  });
+
+  it("starts with the record day over everything", () => {
+    const days = [day("a", "2026-01-03", 200), day("b", "2026-01-03", 150), day("a", "2026-02-10", 300)];
+    expect(topDays(days, everything, 1)[0]).toMatchObject(recordDay(days)!);
   });
 });

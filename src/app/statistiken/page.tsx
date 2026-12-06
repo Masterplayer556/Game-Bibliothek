@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { LibraryGate } from "@/components/LibraryGate";
 import { PlayCalendar } from "@/components/PlayCalendar";
 import { PlaytimeHistory } from "@/components/PlaytimeHistory";
+import { TopDays } from "@/components/TopDays";
 import { Card, fieldClass, Notice, RankBadge, StatTile } from "@/components/ui";
 import { DEVICE_LABEL, formatHours, formatMinutes, PLATFORM_LABEL } from "@/core/labels";
 import {
@@ -18,6 +19,8 @@ import {
   periodTotals,
   RANGE_KEYS,
   rangeFor,
+  recordDay,
+  topDays,
   topGames,
   type Grouping,
   type RangeKey,
@@ -65,6 +68,9 @@ export default function StatisticsPage() {
         };
         const ranked = everything ? lifetimeTopGames(library.days, undated, 10_000) : topGames(library.days, range, 10_000);
         const top = ranked.slice(0, 10);
+        // The 100 longest days of the range; the record of all time wears the crown when it leads.
+        const longestDays = topDays(library.days, range, 100);
+        const record = recordDay(library.days);
         const shares = (by: Grouping) =>
           everything ? lifetimeDistribution(library.days, undated, by, library.byId) : distribution(library.days, range, by, library.byId);
         // Platforms whose day-by-day data starts inside the chosen range.
@@ -148,6 +154,14 @@ export default function StatisticsPage() {
                     );
                   })}
                 </ol>
+              )}
+            </Card>
+
+            <Card title="Top-Tage" subtitle={RANGE_LABEL[rangeKey]} icon="crown" tone="chronicle" className="scroll-mt-20">
+              {longestDays.length === 0 ? (
+                <Notice>Keine Spieltage im gewählten Zeitraum.</Notice>
+              ) : (
+                <TopDays days={longestDays} byId={library.byId} recordDate={record?.date ?? null} />
               )}
             </Card>
 
