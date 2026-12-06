@@ -86,6 +86,68 @@
   outline-color: var(--color-text);
 }
 
+/* The record day: a gold ring and a crown sitting on top of its square. */
+.heat-record {
+  position: relative;
+  z-index: 1;
+  box-shadow:
+    0 0 0 1.5px var(--color-coin-gold-b),
+    0 0 9px 1px color-mix(in oklab, var(--color-coin-gold-a) 70%, transparent);
+}
+
+.heat-crown {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 2px);
+  width: 13px;
+  height: 13px;
+  translate: -50% 0;
+  color: var(--color-coin-gold-a);
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.55)) drop-shadow(0 0 3px color-mix(in oklab, var(--color-coin-gold-b) 80%, transparent));
+  pointer-events: none;
+}
+
+/* «Rekordtag» under the grid: jumps to the crowned day. */
+.record-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: flex-start;
+  justify-content: flex-start;
+  border-radius: var(--radius-control);
+  text-align: left;
+
+  &:hover .record-link-crown {
+    scale: 1.15;
+  }
+}
+
+.record-link-crown {
+  flex-shrink: 0;
+  color: var(--color-coin-gold-b);
+  filter: drop-shadow(0 1px 2px color-mix(in oklab, var(--color-coin-gold-b) 60%, transparent));
+  transition: scale 260ms var(--ease-spring);
+}
+
+/* «Rekord» next to the date in the day's details. */
+.record-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem 0.1rem 0.35rem;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-coin-gold-ink);
+  background:
+    radial-gradient(110% 80% at 30% 12%, rgb(255 255 255 / 0.7), transparent 55%),
+    linear-gradient(150deg, var(--color-coin-gold-a), var(--color-coin-gold-b));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4);
+}
+
 /*
  * Light theme: the grid and the legend sit on a dark «screen» with the colours of the dark
  * theme, so the steps glow from purple to white exactly as at night.

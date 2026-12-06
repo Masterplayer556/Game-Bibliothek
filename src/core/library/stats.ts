@@ -179,3 +179,18 @@ export function lifetimeDistribution(
 export function rangeEndingToday(today: LocalDate, days: number): Range {
   return { from: addDays(today, -(days - 1)), to: today };
 }
+
+/**
+ * The record day: the day with the most playtime, all games added up. If several days tie, the
+ * first of them (when the record was set). null when nothing was played.
+ */
+export function recordDay(days: readonly GameDay[]): { date: LocalDate; minutes: number } | null {
+  const byDate = new Map<LocalDate, number>();
+  for (const d of days) byDate.set(d.date, (byDate.get(d.date) ?? 0) + d.minutes);
+  let best: { date: LocalDate; minutes: number } | null = null;
+  for (const [date, minutes] of byDate) {
+    if (minutes <= 0) continue;
+    if (!best || minutes > best.minutes || (minutes === best.minutes && date < best.date)) best = { date, minutes };
+  }
+  return best;
+}

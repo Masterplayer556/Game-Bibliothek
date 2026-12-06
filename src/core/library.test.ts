@@ -18,6 +18,7 @@ import {
   periodTotals,
   playTrend,
   previousStretch,
+  recordDay,
   rangeFor,
   readStoredFilter,
   timeToBeatSummary,
@@ -404,5 +405,21 @@ describe("playTrend", () => {
     expect(playTrend(60, 240)).toEqual({ direction: "down", minutes: -180 });
     expect(playTrend(100, 97)).toEqual({ direction: "same", minutes: 3 });
     expect(playTrend(0, 0)).toBeNull();
+  });
+});
+
+describe("recordDay", () => {
+  const day = (gameId: string, date: string, minutes: number) =>
+    ({ gameId, platform: "nintendo", deviceKind: "switch1", date, minutes, estimated: false }) as Parameters<typeof recordDay>[0][number];
+
+  it("adds up all games of a day and picks the longest day", () => {
+    const days = [day("a", "2026-01-03", 200), day("b", "2026-01-03", 150), day("a", "2026-02-10", 300), day("c", "2026-03-01", 0)];
+    expect(recordDay(days)).toEqual({ date: "2026-01-03", minutes: 350 });
+  });
+
+  it("keeps the first day when two tie, and nothing without play", () => {
+    expect(recordDay([day("a", "2026-05-02", 120), day("b", "2026-04-01", 120)])).toEqual({ date: "2026-04-01", minutes: 120 });
+    expect(recordDay([day("a", "2026-05-02", 0)])).toBeNull();
+    expect(recordDay([])).toBeNull();
   });
 });
