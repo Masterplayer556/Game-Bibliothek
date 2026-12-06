@@ -6,6 +6,8 @@ import {
   deviceTotals,
   distribution,
   filterLibrary,
+  inPlaytimeBand,
+  PLAYTIME_BANDS,
   lifetimeByPlatform,
   lifetimeDistribution,
   lifetimeTopGames,
@@ -239,6 +241,22 @@ describe("filterLibrary", () => {
     expect(filterLibrary(lib.games, { status: "none" }).map((g) => g.id).sort()).toEqual(["g-mc", "g-peg"]);
   });
 
+  it("filters by playtime band (all platforms added up)", () => {
+    // Minecraft 1150 min, Hollow Knight 30 min, Peggle never, YouTube (not a game) 500 min
+    expect(filterLibrary(lib.games, { playtime: "never" }).map((g) => g.id)).toEqual(["g-peg"]);
+    expect(filterLibrary(lib.games, { playtime: "under1" }).map((g) => g.id)).toEqual(["g-hk"]);
+    expect(filterLibrary(lib.games, { playtime: "10to50" }).map((g) => g.id)).toEqual(["g-mc"]);
+    expect(filterLibrary(lib.games, { playtime: "1to10" }).map((g) => g.id)).toEqual([]);
+    expect(filterLibrary(lib.games, { playtime: "1to10", showHidden: true }).map((g) => g.id)).toEqual(["g-yt"]);
+  });
+
+  it("puts each playtime into exactly one band, the bounds into the higher one", () => {
+    const bandOf = (minutes: number) => PLAYTIME_BANDS.filter((b) => inPlaytimeBand(minutes, b));
+    expect([0, 1, 59, 60, 599, 600, 2999, 3000, 5999, 6000, 90000].map(bandOf)).toEqual([
+      ["never"], ["under1"], ["under1"], ["1to10"], ["1to10"], ["10to50"], ["10to50"], ["50to100"], ["50to100"], ["over100"], ["over100"],
+    ]);
+  });
+
   it("sorts by last played, playtime or name", () => {
     expect(filterLibrary(lib.games, {}).map((g) => g.id)).toEqual(["g-mc", "g-hk", "g-peg"]);
     expect(filterLibrary(lib.games, { sort: "playtime" }).map((g) => g.id)).toEqual(["g-mc", "g-hk", "g-peg"]);
@@ -340,7 +358,7 @@ describe("periodTotals", () => {
 
 describe("readStoredFilter", () => {
   it("restores a stored filter", () => {
-    const filter = { search: "zelda", platform: "nintendo", status: "playing", favorite: true, sort: "name" };
+    const filter = { search: "zelda", platform: "nintendo", status: "playing", playtime: "10to50", favorite: true, sort: "name" };
     expect(readStoredFilter(JSON.stringify(filter))).toEqual(filter);
   });
 
@@ -348,7 +366,7 @@ describe("readStoredFilter", () => {
     expect(readStoredFilter(null)).toEqual({ sort: "lastPlayed" });
     expect(readStoredFilter("{kaputt")).toEqual({ sort: "lastPlayed" });
     expect(readStoredFilter("[1]")).toEqual({ sort: "lastPlayed" });
-    expect(readStoredFilter(JSON.stringify({ sort: "random", search: 5, favorite: "yes", extra: 1 }))).toEqual({ sort: "lastPlayed" });
+    expect(readStoredFilter(JSON.stringify({ sort: "random", search: 5, favorite: "yes", playtime: "lots", extra: 1 }))).toEqual({ sort: "lastPlayed" });
   });
 });
 

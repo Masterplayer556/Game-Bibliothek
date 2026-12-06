@@ -6,12 +6,33 @@ import type { LibraryGame } from "./model";
 export const SORT_KEYS = ["lastPlayed", "playtime", "name", "achievements", "releaseYear", "rating", "short"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 
+/** Playtime bands of the filter «Spielzeit»: from never played to over 100 hours. */
+export const PLAYTIME_BANDS = ["never", "under1", "1to10", "10to50", "50to100", "over100"] as const;
+export type PlaytimeBand = (typeof PLAYTIME_BANDS)[number];
+
+/** Minutes from (inclusive) and to (exclusive) of each band. */
+const BAND_MINUTES: Record<PlaytimeBand, [number, number]> = {
+  never: [-Infinity, 1],
+  under1: [1, 60],
+  "1to10": [60, 600],
+  "10to50": [600, 3000],
+  "50to100": [3000, 6000],
+  over100: [6000, Infinity],
+};
+
+export function inPlaytimeBand(minutes: number, band: PlaytimeBand): boolean {
+  const [from, to] = BAND_MINUTES[band];
+  return minutes >= from && minutes < to;
+}
+
 export interface LibraryFilter {
   search?: string;
   platform?: PlatformId | "";
   device?: DeviceKind | "";
   genre?: string;
   status?: GameStatus | "none" | "";
+  /** Total playtime (all platforms) within a band. */
+  playtime?: PlaytimeBand | "";
   /** Only games marked as favourite. */
   favorite?: boolean;
   showHidden?: boolean;
@@ -57,6 +78,7 @@ export function filterLibrary(games: readonly LibraryGame[], filter: LibraryFilt
     if (filter.status === "none" && g.status !== null) return false;
     if (filter.status && filter.status !== "none" && g.status !== filter.status) return false;
     if (filter.favorite && !g.favorite) return false;
+    if (filter.playtime && !inPlaytimeBand(g.totalMinutes, filter.playtime)) return false;
     return true;
   });
   const compare = SORTS[filter.sort ?? "lastPlayed"] ?? SORTS.lastPlayed;
@@ -123,6 +145,7 @@ export function readStoredFilter(stored: string | null): LibraryFilter {
   for (const key of FILTER_TEXT_KEYS) {
     if (typeof v[key] === "string") (out as Record<string, unknown>)[key] = v[key];
   }
+  if (PLAYTIME_BANDS.includes(v.playtime as PlaytimeBand)) out.playtime = v.playtime as PlaytimeBand;
   if (v.favorite === true) out.favorite = true;
   if (v.showHidden === true) out.showHidden = true;
   return out;

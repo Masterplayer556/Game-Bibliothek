@@ -201,7 +201,7 @@ function segmentGap(count: number): number {
 
 /**
  * Progress in as many segments as there are steps: a game with 4 achievements has four, one
- * with 137 has 137. Finished, it turns gold. Above 400 steps it is one plain bar.
+ * with 137 has 137. Finished, it turns platinum. Above 400 steps it is one plain bar.
  */
 export function SegmentedProgress({ value, max, label, className = "" }: { value: number; max: number; label: string; className?: string }) {
   const steps = Math.max(1, max);
@@ -241,8 +241,8 @@ export function ProgressRing({ value, max, label, size = "h-20 w-20" }: { value:
       <svg viewBox="0 0 64 64" className="h-full w-full -rotate-90" aria-hidden>
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={share === 1 ? "var(--color-highlight-fill)" : "var(--section, var(--color-accent))"} />
-            <stop offset="1" stopColor={share === 1 ? "var(--color-highlight-fill-2)" : "var(--section-2, var(--color-accent-2))"} />
+            <stop offset="0" stopColor={share === 1 ? "var(--color-platinum-1)" : "var(--section, var(--color-accent))"} />
+            <stop offset="1" stopColor={share === 1 ? "var(--color-platinum-3)" : "var(--section-2, var(--color-accent-2))"} />
           </linearGradient>
         </defs>
         <circle cx="32" cy="32" r={radius} fill="none" stroke="color-mix(in oklab, var(--color-text) 10%, transparent)" strokeWidth="8" />

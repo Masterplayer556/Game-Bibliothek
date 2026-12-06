@@ -182,7 +182,7 @@ export const DEVICE_ICON: Record<DeviceKind, IconName> = {
 export function Glyph({ icon, color, className = "" }: { icon: IconName; color: string; className?: string }) {
   return (
     <span aria-hidden className={`glyph ${className}`} style={{ "--glyph": color } as CSSProperties}>
-      <Icon name={icon} />
+      <Icon name={icon} className="h-[68%] w-[68%]" />
     </span>
   );
 }
