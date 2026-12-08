@@ -107,6 +107,20 @@
   pointer-events: none;
 }
 
+/* Play reported, time not booked yet («Zeit folgt»): a dashed ring around the square. */
+.heat-pending {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border: 1.5px dashed var(--color-heat-5);
+    border-radius: 5px;
+    pointer-events: none;
+  }
+}
+
 /* «Rekordtag» under the grid: jumps to the crowned day. */
 .record-link {
   display: inline-flex;

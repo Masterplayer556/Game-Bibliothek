@@ -202,15 +202,20 @@ export async function persistBatch(
   const rowsToWrite = isImportSource(batch.source)
     ? platformRows.filter((row) => !existingByExternalId.has(row.external_id))
     : platformRows;
-  // The new totals are written only after their snapshots (step 4): the next run compares
-  // with the stored total, so if saving a snapshot fails, the change is still seen then.
+  // The new totals and «last played» are written only after their snapshots (step 4): the
+  // next run compares with the stored values, so if saving a snapshot fails, the change is
+  // still seen then.
   const storedTotal = (row: (typeof platformRows)[number]) =>
     existingByExternalId.get(row.external_id)?.total_playtime_minutes ?? 0;
+  const storedLastPlayed = (row: (typeof platformRows)[number]) =>
+    existingByExternalId.has(row.external_id)
+      ? (existingByExternalId.get(row.external_id)!.last_played_at ?? null)
+      : row.last_played_at;
   for (const part of chunks(rowsToWrite)) {
     const { error } = await db
       .from("platform_games")
       .upsert(
-        part.map((row) => ({ ...row, total_playtime_minutes: storedTotal(row) })),
+        part.map((row) => ({ ...row, total_playtime_minutes: storedTotal(row), last_played_at: storedLastPlayed(row) })),
         { onConflict: "user_id,platform,external_id" },
       );
     fail("platform games", error);
@@ -227,12 +232,17 @@ export async function persistBatch(
     return id;
   };
 
-  // 4. Snapshots: only when a reported total is new or has changed
+  // 4. Snapshots: only when a reported total is new or has changed, or «last played» moved
+  //    without it (a session the platform has not booked yet)
   const snapshotRows: Record<string, unknown>[] = [];
   for (const game of batch.games) {
     if (game.totalPlaytimeMinutes === undefined) continue;
     const prev = existingByExternalId.get(game.externalId);
-    if (!shouldWriteSnapshot(prev?.total_playtime_minutes, game.totalPlaytimeMinutes)) continue;
+    const changed = shouldWriteSnapshot(
+      { total: prev?.total_playtime_minutes, lastPlayedAt: prev?.last_played_at },
+      { total: game.totalPlaytimeMinutes, lastPlayedAt: game.lastPlayedAt },
+    );
+    if (!changed) continue;
     snapshotRows.push({
       user_id: userId,
       platform_game_id: idOf(game.externalId, "Snapshot"),
@@ -260,8 +270,10 @@ export async function persistBatch(
   }
   summary.snapshots = snapshotRows.length;
 
-  // Now the totals (see step 3)
-  const changedTotals = rowsToWrite.filter((row) => row.total_playtime_minutes !== storedTotal(row));
+  // Now the totals and «last played» (see step 3)
+  const changedTotals = rowsToWrite.filter(
+    (row) => row.total_playtime_minutes !== storedTotal(row) || row.last_played_at !== storedLastPlayed(row),
+  );
   for (const part of chunks(changedTotals)) {
     const { error } = await db
       .from("platform_games")

@@ -89,7 +89,7 @@ export default function StatisticsPage() {
 
             {library.days.length > 0 ? (
               <Card title="Spieltage" subtitle="Ein Feld pro Tag" icon="calendar">
-                <PlayCalendar days={library.days} today={today} byId={library.byId} />
+                <PlayCalendar days={library.days} today={today} byId={library.byId} pending={library.pendingDays} />
               </Card>
             ) : null}
 

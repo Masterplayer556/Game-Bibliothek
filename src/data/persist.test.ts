@@ -175,6 +175,30 @@ describe("persistBatch on later runs", () => {
     expect(after[0]!.total_playtime_minutes).toBe(220);
   });
 
+  it("writes the same total again when «last played» moved (time not booked yet)", async () => {
+    await persistBatch(db, USER, steam(220, "2026-11-11T16:30:00Z"), new Date("2026-11-12T06:00:00Z"));
+    expect(await snapshotCount()).toBe(3);
+    // A broken snapshot write must not lose the new «last played» either.
+    const broken = {
+      from: (table: string) =>
+        table === "playtime_snapshots" ? { upsert: async () => ({ error: { message: "connection lost" } }) } : db.from(table),
+    } as unknown as SupabaseClient;
+    await expect(persistBatch(broken, USER, steam(220, "2026-11-12T10:00:00Z"), new Date("2026-11-12T12:00:00Z"))).rejects.toThrow(
+      /snapshots/,
+    );
+    await persistBatch(db, USER, steam(220, "2026-11-12T10:00:00Z"), new Date("2026-11-12T18:00:00Z"));
+    expect(await snapshotCount()).toBe(4);
+    const latest = await rows<{ total_minutes: number; last_played_at: Date }>(
+      `select s.total_minutes, s.last_played_at from game_bibliothek.playtime_snapshots s
+       join game_bibliothek.platform_games pg on pg.id = s.platform_game_id where pg.external_id = '730'
+       order by s.taken_at desc limit 1`,
+    );
+    expect(latest[0]!.total_minutes).toBe(220);
+    expect(new Date(latest[0]!.last_played_at).toISOString()).toBe("2026-11-12T10:00:00.000Z");
+    const stored = await rows<{ last_played_at: Date }>("select last_played_at from game_bibliothek.platform_games where external_id = '730'");
+    expect(new Date(stored[0]!.last_played_at).toISOString()).toBe("2026-11-12T10:00:00.000Z");
+  });
+
   it("links a real entry to the game the demo data created, and keeps the link", async () => {
     const linked = await rows<{ title: string }>(
       `select g.title from game_bibliothek.platform_games pg join game_bibliothek.games g on g.id = pg.game_id where pg.external_id = '730'`,

@@ -28,6 +28,16 @@ Alle Phasen sind gebaut. Offen:
 2. **Marcel:** Weitere Switch-Spiele als Video aufnehmen und im Claude-Projekt mit dem Prompt aus `PROMPT-NINTENDO-VIDEO-IMPORT.md` in CSV-Dateien umwandeln; dann in der App importieren.
 3. **Später:** Minecraft-Mods (`ADDING-A-PLATFORM.md`).
 
+## Spielzeit, die Sony später bucht (08.12.2026)
+
+Anlass: GTA VI am Sonntag 6.12. gespielt, die App zeigte den Tag leer. Sony meldete «zuletzt gespielt: So 13:25», erhöhte die Gesamtzeit aber über zwei Tage nicht (sie blieb bei 3514 Min. vom Samstag). Sony bucht eine Sitzung offenbar erst, wenn das Spiel ganz geschlossen wird; die App kann nur Zeit zeigen, um die die Gesamtzahl wächst.
+
+- **Sync** (`shouldWriteSnapshot`, `persistBatch`): Ein Snapshot wird jetzt auch geschrieben, wenn die Gesamtzeit gleich bleibt, aber «zuletzt gespielt» neuer ist. «Zuletzt gespielt» in `platform_games` wird wie die Gesamtzeit erst nach den Snapshots gespeichert, damit ein misslungener Snapshot beim nächsten Lauf wieder erkannt wird.
+- **Tage** (`snapshotsToDays` in `src/core/playtime`): So ein Snapshot macht den Tag «offen» (`PendingDay`). Wächst die Gesamtzeit später, geht die Differenz an die offenen Tage und, falls «zuletzt gespielt» inzwischen wieder neuer ist, an diesen neuen Tag, zu gleichen Teilen; bei mehr als einem Tag als geschätzt markiert. Ist es nur ein Tag (Spiel geschlossen, ohne neu zu starten), stimmt die Zuordnung genau. Ein Sync mitten in einer Sitzung (Start schon gemeldet, Zeit noch nicht) landet so auch richtig auf dem Tag der Sitzung.
+- **Spielkalender**: Offene Tage haben einen gestrichelten Rand; im Tagesdetail steht das Spiel mit «Zeit folgt» und einer Erklärung (`Library.pendingDays`).
+- **Grenze**: Ein Spiel, das nur kurz geöffnet wurde (unter einer Minute), meldet auch ein neues «zuletzt gespielt» ohne Zeit. Dann bleibt der Tag offen, und die Zeit der nächsten Sitzung wird geschätzt mit ihm geteilt.
+- Für GTA VI wurde der fehlende Snapshot vom 6.12. (Sync 21:42) von Hand nachgetragen.
+
 ## Mehr Details im Design (04.12.2026)
 
 Wunsch von Marcel: das Design verbessern und detailreicher machen. Die Linie «Liquid Arcade» bleibt; feiner ausgearbeitet wurden Oberflächen, Cover, Ranglisten und die beiden Bühnen. Alles in `design.css` (nur Tokens), neue Farben in `tokens.css`.
@@ -307,7 +317,7 @@ Bericht mit allen Funden, bewusst offenen Punkten und «Was tun, wenn ein Schlü
 3. **`nintendo-store`-Adapter wird nicht gebaut.** Kein dokumentierter Weg gefunden. Alte Historie kommt über `nintendo-import` (CSV).
 4. **Eigene Tabelle `devices`.** Das Gerät hängt an den Tagesdaten, nicht nur am Plattform-Spiel.
 5. **Tagesdaten behalten ihre Quelle.** Bei Überschneidung zählt pro Spiel, Gerät und Tag nur eine: Jugendschutz vor Import.
-6. **Snapshots:** Differenz wird dem Tag von «zuletzt gespielt» zugeordnet, sonst dem Tag des späteren Snapshots. Über 48 Stunden Abstand = geschätzt. Nie auf Tage verteilen.
+6. **Snapshots:** Differenz wird dem Tag von «zuletzt gespielt» zugeordnet, sonst dem Tag des späteren Snapshots. Über 48 Stunden Abstand = geschätzt. Nie auf Tage verteilen. (Ergänzt 08.12.2026: Später gebuchte Zeit geht an die «offenen» Tage, siehe oben.)
 7. **Adapter schreiben nicht selbst in die Datenbank.** Sie geben ein Ergebnis zurück, der Runner speichert.
 8. **Verschlüsselung:** AES-256-GCM in der Anwendung, nicht Supabase Vault.
 9. **Statischer Export:** Detailseiten über Parameter (`/game/?id=…`, `/wrapped/?year=…`).
