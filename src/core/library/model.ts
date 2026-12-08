@@ -71,6 +71,17 @@ export interface Library {
   warnings: PlaytimeWarning[];
   /** First day each platform has day-level data for (gaps before it are not «not played»). */
   dataSince: Partial<Record<PlatformId, LocalDate>>;
+  /**
+   * Days a platform reported play on without booking the time yet (games only, one per game and
+   * day). The time follows with a later sync.
+   */
+  pendingDays: PendingGameDay[];
+}
+
+export interface PendingGameDay {
+  gameId: string;
+  platform: PlatformId;
+  date: LocalDate;
 }
 
 function laterOf(a: string | null, b: string | null): string | null {
@@ -181,7 +192,7 @@ export function buildLibrary(raw: RawData): Library {
   const byId = new Map(games.map((g) => [g.id, g]));
 
   // Played days: per-day data wins over snapshots; overlaps are decided per game.
-  const { days: played, warnings } = buildPlayedDays({
+  const { days: played, warnings, pending } = buildPlayedDays({
     dailyRows: raw.daily.map((r) => ({
       platformGameId: r.platform_game_id,
       gameKey: entryById.get(r.platform_game_id)?.game_id ?? null,
@@ -229,5 +240,15 @@ export function buildLibrary(raw: RawData): Library {
   for (const r of raw.daily) note(entryById.get(r.platform_game_id)?.platform, r.play_date);
   for (const s of raw.snapshots) note(entryById.get(s.platform_game_id)?.platform, toLocalDate(s.taken_at));
 
-  return { games, byId, days, appDays, warnings, dataSince };
+  const pendingDays: PendingGameDay[] = [];
+  const pendingSeen = new Set<string>();
+  for (const p of pending) {
+    const entry = entryById.get(p.platformGameId);
+    const game = entry?.game_id ? byId.get(entry.game_id) : undefined;
+    if (!entry || !game || game.hidden || pendingSeen.has(`${game.id}|${p.date}`)) continue;
+    pendingSeen.add(`${game.id}|${p.date}`);
+    pendingDays.push({ gameId: game.id, platform: entry.platform, date: p.date });
+  }
+
+  return { games, byId, days, appDays, warnings, dataSince, pendingDays };
 }

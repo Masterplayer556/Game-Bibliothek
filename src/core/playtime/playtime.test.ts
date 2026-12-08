@@ -108,6 +108,61 @@ describe("snapshotsToDays", () => {
   });
 });
 
+describe("snapshotsToDays: late bookings", () => {
+  // The real case (GTA VI, December 2026): Sony reported Sunday as «last played» but only added
+  // the time days later. Times in UTC; Zurich is UTC+1.
+  const saturday = snap("2026-12-05T20:42:15Z", 3514, "2026-12-05T14:43:15Z");
+  const sundayReported = snap("2026-12-06T20:42:54Z", 3514, "2026-12-06T12:25:25Z");
+
+  it("marks a day with play reported but no time as pending", () => {
+    const { days, pending } = snapshotsToDays([snap("2026-12-05T08:00:49Z", 3277, "2026-12-05T00:41:03Z"), saturday, sundayReported]);
+    expect(days.map((d) => [d.date, d.minutes])).toEqual([["2026-12-05", 237]]);
+    expect(pending).toEqual([{ platformGameId: "g1", date: "2026-12-06", at: "2026-12-06T12:25:25Z" }]);
+  });
+
+  it("gives the booked time to the pending day when no new session came in between", () => {
+    const { days, pending } = snapshotsToDays([saturday, sundayReported, snap("2026-12-08T20:00:00Z", 3754, "2026-12-06T12:25:25Z")]);
+    expect(days).toEqual([expect.objectContaining({ date: "2026-12-06", minutes: 240, estimated: false })]);
+    expect(pending).toEqual([]);
+  });
+
+  it("shares the time with a newer session, estimated", () => {
+    const { days } = snapshotsToDays([saturday, sundayReported, snap("2026-12-09T20:00:00Z", 3754, "2026-12-09T17:00:00Z")]);
+    expect(days.map((d) => [d.date, d.minutes, d.estimated])).toEqual([
+      ["2026-12-06", 120, true],
+      ["2026-12-09", 120, true],
+    ]);
+  });
+
+  it("collects several pending days and shares the time among them", () => {
+    const { days, pending } = snapshotsToDays([
+      saturday,
+      sundayReported,
+      snap("2026-12-07T20:00:00Z", 3514, "2026-12-07T18:00:00Z"),
+      snap("2026-12-08T20:00:00Z", 3815, "2026-12-07T18:00:00Z"),
+    ]);
+    expect(days.map((d) => [d.date, d.minutes, d.estimated])).toEqual([
+      ["2026-12-06", 150, true],
+      ["2026-12-07", 151, true],
+    ]);
+    expect(pending).toEqual([]);
+  });
+
+  it("is not pending when «last played» did not move", () => {
+    const { pending } = snapshotsToDays([saturday, snap("2026-12-06T20:42:54Z", 3514, "2026-12-05T14:43:15Z")]);
+    expect(pending).toEqual([]);
+  });
+
+  it("keeps a sync during a running session on the session's day (start reported first)", () => {
+    const { days } = snapshotsToDays([
+      snap("2026-03-10T08:00:00Z", 100, "2026-03-09T18:00:00Z"),
+      snap("2026-03-10T14:00:00Z", 100, "2026-03-10T13:00:00Z"),
+      snap("2026-03-10T20:00:00Z", 190, "2026-03-10T13:00:00Z"),
+    ]);
+    expect(days).toEqual([expect.objectContaining({ date: "2026-03-10", minutes: 90, estimated: false })]);
+  });
+});
+
 describe("resolveDailyRows", () => {
   it("keeps devices apart", () => {
     const days = resolveDailyRows([daily({}), daily({ deviceId: "switch2", minutes: 30 })]);
@@ -207,11 +262,19 @@ describe("sumByPeriod", () => {
 });
 
 describe("shouldWriteSnapshot", () => {
-  it("writes the first snapshot and changed totals only", () => {
-    expect(shouldWriteSnapshot(null, 0)).toBe(true);
-    expect(shouldWriteSnapshot(undefined, 120)).toBe(true);
-    expect(shouldWriteSnapshot(120, 120)).toBe(false);
-    expect(shouldWriteSnapshot(120, 150)).toBe(true);
+  it("writes the first snapshot and changed totals", () => {
+    expect(shouldWriteSnapshot({ total: null }, { total: 0 })).toBe(true);
+    expect(shouldWriteSnapshot({ total: undefined }, { total: 120 })).toBe(true);
+    expect(shouldWriteSnapshot({ total: 120 }, { total: 120 })).toBe(false);
+    expect(shouldWriteSnapshot({ total: 120 }, { total: 150 })).toBe(true);
+  });
+
+  it("writes the same total when «last played» moved (a session not booked yet)", () => {
+    const before = "2026-12-05 14:43:15.44+00";
+    expect(shouldWriteSnapshot({ total: 3514, lastPlayedAt: before }, { total: 3514, lastPlayedAt: "2026-12-06T12:25:25.600Z" })).toBe(true);
+    expect(shouldWriteSnapshot({ total: 3514, lastPlayedAt: before }, { total: 3514, lastPlayedAt: "2026-12-05T14:43:15.440Z" })).toBe(false);
+    expect(shouldWriteSnapshot({ total: 3514, lastPlayedAt: before }, { total: 3514, lastPlayedAt: null })).toBe(false);
+    expect(shouldWriteSnapshot({ total: 0, lastPlayedAt: null }, { total: 0, lastPlayedAt: "2026-12-06T12:00:00Z" })).toBe(true);
   });
 });
 

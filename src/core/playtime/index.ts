@@ -14,6 +14,12 @@
 //    fitted into that day: more minutes than the day has between the two snapshots (a sync
 //    gap of several days). Then it goes evenly onto the fewest days before it that can hold
 //    it, all marked as estimated (see spreadOverGap).
+//    Late bookings: a platform can report that a game was played (`lastPlayedAt` moves) before
+//    it adds the time to the total (PlayStation books a session only once the game is closed).
+//    The sync then stores a snapshot with the same total and the new `lastPlayedAt`. Such a day
+//    is «pending» (see PendingDay) until the total grows; that difference is shared evenly by
+//    the pending days and the day of a newer `lastPlayedAt`, estimated if there is more than one
+//    day (see snapshotsToDays).
 // 4. Real per-day data wins over snapshots. The two are never added together.
 // 5. Overlapping per-day sources: an import (Nintendo Store history) is a per-game, per-day
 //    value without a reliable device. If any native source has data for the same game and
@@ -64,21 +70,53 @@ export interface PlaytimeWarning {
 
 export const ESTIMATE_GAP_MS = 48 * 60 * 60 * 1000;
 
+/**
+ * A day the platform reported play on (`lastPlayedAt`) without adding time to the total yet.
+ * The time follows when the platform books it.
+ */
+export interface PendingDay {
+  platformGameId: string;
+  date: LocalDate;
+  /** The reported `lastPlayedAt`. */
+  at: string;
+}
+
 /** Rule 1–3: turn the snapshots of ONE game into played days. */
 export function snapshotsToDays(snapshots: readonly SnapshotRow[]): {
   days: PlayedDay[];
   warnings: PlaytimeWarning[];
+  /** Pending days that no later total has paid for yet. */
+  pending: PendingDay[];
 } {
   const sorted = [...snapshots].sort(
     (a, b) => new Date(a.takenAt).getTime() - new Date(b.takenAt).getTime(),
   );
   const byDate = new Map<LocalDate, PlayedDay>();
   const warnings: PlaytimeWarning[] = [];
+  const add = (platformGameId: string, date: LocalDate, minutes: number, estimated: boolean) => {
+    const existing = byDate.get(date);
+    if (existing) {
+      existing.minutes += minutes;
+      existing.estimated = existing.estimated || estimated;
+    } else {
+      byDate.set(date, { platformGameId, deviceId: null, date, minutes, estimated, origin: "snapshot" });
+    }
+  };
+  // Sessions reported without time (late bookings), and the snapshot before the first of them.
+  let pending: PendingDay[] = [];
+  let pendingFrom = 0;
 
   for (let i = 1; i < sorted.length; i++) {
     const prev = sorted[i - 1]!;
     const cur = sorted[i]!;
     const delta = cur.totalMinutes - prev.totalMinutes;
+    const prevTime = new Date(prev.takenAt).getTime();
+    const curTime = new Date(cur.takenAt).getTime();
+    const lastPlayed = cur.lastPlayedAt ? new Date(cur.lastPlayedAt).getTime() : NaN;
+    // A session the platform reported since the previous snapshot.
+    const newSession = prev.lastPlayedAt
+      ? lastPlayed > new Date(prev.lastPlayedAt).getTime()
+      : lastPlayed > prevTime;
     if (delta < 0) {
       warnings.push({
         platformGameId: cur.platformGameId,
@@ -88,33 +126,42 @@ export function snapshotsToDays(snapshots: readonly SnapshotRow[]): {
       });
       continue;
     }
-    if (delta === 0) continue;
+    if (delta === 0) {
+      if (newSession && lastPlayed <= curTime) {
+        if (pending.length === 0) pendingFrom = prevTime;
+        pending.push({ platformGameId: cur.platformGameId, date: toLocalDate(lastPlayed), at: cur.lastPlayedAt! });
+      }
+      continue;
+    }
 
-    const prevTime = new Date(prev.takenAt).getTime();
-    const curTime = new Date(cur.takenAt).getTime();
-    const lastPlayed = cur.lastPlayedAt ? new Date(cur.lastPlayedAt).getTime() : NaN;
+    if (pending.length > 0) {
+      // Late booking: the pending days and a newer session share the difference.
+      const dates = [...new Set(pending.map((p) => p.date))];
+      if (newSession && lastPlayed <= curTime) dates.push(toLocalDate(lastPlayed));
+      const unique = [...new Set(dates)].sort();
+      const estimated = unique.length > 1;
+      const share = Math.floor(delta / unique.length);
+      unique.forEach((date, n) => {
+        const minutes = n === unique.length - 1 ? delta - share * (unique.length - 1) : share;
+        for (const part of spreadOverGap(minutes, date, pendingFrom, curTime)) {
+          add(cur.platformGameId, part.date, part.minutes, estimated || part.spread);
+        }
+      });
+      pending = [];
+      continue;
+    }
+
     const lastPlayedInside = lastPlayed > prevTime && lastPlayed <= curTime;
     const date = toLocalDate(lastPlayedInside ? lastPlayed : curTime);
     const estimated = !lastPlayedInside && curTime - prevTime > ESTIMATE_GAP_MS;
 
     for (const part of spreadOverGap(delta, date, prevTime, curTime)) {
-      const existing = byDate.get(part.date);
-      if (existing) {
-        existing.minutes += part.minutes;
-        existing.estimated = existing.estimated || estimated || part.spread;
-      } else {
-        byDate.set(part.date, {
-          platformGameId: cur.platformGameId,
-          deviceId: null,
-          date: part.date,
-          minutes: part.minutes,
-          estimated: estimated || part.spread,
-          origin: "snapshot",
-        });
-      }
+      add(cur.platformGameId, part.date, part.minutes, estimated || part.spread);
     }
   }
-  return { days: [...byDate.values()], warnings };
+  // One pending entry per day: the latest report of it.
+  const pendingByDate = new Map(pending.map((p) => [p.date, p]));
+  return { days: [...byDate.values()], warnings, pending: [...pendingByDate.values()] };
 }
 
 /**
@@ -255,7 +302,7 @@ export function resolveDailyRows(rows: readonly DailyRow[]): PlayedDay[] {
 export function buildPlayedDays(input: {
   dailyRows: readonly DailyRow[];
   snapshots: readonly SnapshotRow[];
-}): { days: PlayedDay[]; warnings: PlaytimeWarning[] } {
+}): { days: PlayedDay[]; warnings: PlaytimeWarning[]; pending: PendingDay[] } {
   const daily = resolveDailyRows(input.dailyRows);
   const firstDaily = new Map<string, LocalDate>();
   for (const day of daily) {
@@ -272,6 +319,7 @@ export function buildPlayedDays(input: {
 
   const days = [...daily];
   const warnings: PlaytimeWarning[] = [];
+  const pending: PendingDay[] = [];
   for (const [gameId, list] of snapshotsByGame) {
     const result = snapshotsToDays(list);
     warnings.push(...result.warnings);
@@ -280,9 +328,10 @@ export function buildPlayedDays(input: {
       if (cutoff && day.date >= cutoff) continue;
       days.push(day);
     }
+    if (!cutoff) pending.push(...result.pending);
   }
   days.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  return { days, warnings };
+  return { days, warnings, pending };
 }
 
 export type Period = "day" | "week" | "month" | "year";
@@ -316,10 +365,16 @@ export function sumByPeriod(
   return out;
 }
 
-/** Whether a new snapshot row is worth writing: the first one, or a changed total. */
+/**
+ * Whether a new snapshot row is worth writing: the first one, a changed total, or the same
+ * total with a newer «last played» (a session the platform has not booked yet, rule 3).
+ */
 export function shouldWriteSnapshot(
-  previousTotal: number | null | undefined,
-  newTotal: number,
+  previous: { total: number | null | undefined; lastPlayedAt?: string | null },
+  next: { total: number; lastPlayedAt?: string | null },
 ): boolean {
-  return previousTotal == null || previousTotal !== newTotal;
+  if (previous.total == null || previous.total !== next.total) return true;
+  if (!next.lastPlayedAt) return false;
+  if (!previous.lastPlayedAt) return true;
+  return new Date(next.lastPlayedAt).getTime() > new Date(previous.lastPlayedAt).getTime();
 }

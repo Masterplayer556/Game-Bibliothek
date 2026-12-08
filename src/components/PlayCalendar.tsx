@@ -2,11 +2,12 @@
 
 // A year of play days as a grid of pixels: one square per day, one colour step per hour played.
 // Tapping a square shows what was played that day. Narrow screens scroll the weeks sideways;
-// the newest week (today) starts in view on the right.
+// the newest week (today) starts in view on the right. A dashed ring marks a day a platform
+// reported play on without booking the time yet («Zeit folgt»).
 import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { formatMinutes } from "@/core/labels";
-import { recordDay, type GameDay, type LibraryGame } from "@/core/library";
+import { formatMinutes, PLATFORM_LABEL } from "@/core/labels";
+import { recordDay, type GameDay, type LibraryGame, type PendingGameDay } from "@/core/library";
 import { addDays, weekStart } from "@/core/time";
 import type { LocalDate } from "@/core/types";
 import { gameHref, GameCover } from "./game-ui";
@@ -56,11 +57,14 @@ export function PlayCalendar({
   days,
   today,
   byId,
+  pending = [],
   weeks = 53,
 }: {
   days: readonly GameDay[];
   today: LocalDate;
   byId: ReadonlyMap<string, LibraryGame>;
+  /** Days with play reported but no time booked yet. */
+  pending?: readonly PendingGameDay[];
   weeks?: number;
 }) {
   const [selected, setSelected] = useState<LocalDate | null>(null);
@@ -82,6 +86,17 @@ export function PlayCalendar({
   for (const d of days) {
     if (d.date >= first && d.date <= last) minutesOn.set(d.date, (minutesOn.get(d.date) ?? 0) + d.minutes);
   }
+  const pendingOn = new Map<LocalDate, PendingGameDay[]>();
+  for (const p of pending) {
+    if (p.date < first || p.date > last) continue;
+    pendingOn.set(p.date, [...(pendingOn.get(p.date) ?? []), p]);
+  }
+  const dayText = (date: LocalDate) =>
+    minutesOn.has(date)
+      ? `${formatMinutes(minutesOn.get(date)!)}${pendingOn.has(date) ? " und mehr, Zeit folgt" : ""}`
+      : pendingOn.has(date)
+        ? "gespielt, Zeit folgt"
+        : "nicht gespielt";
   // Show the newest week first: scrolled to the right end, also after «Früher» / «Später».
   // After «Rekordtag» the record day is brought to the middle instead.
   const scroller = useRef<HTMLDivElement>(null);
@@ -152,6 +167,9 @@ export function PlayCalendar({
     }
   }
   const playedGames = [...played].sort((a, b) => b[1].minutes - a[1].minutes);
+  // Games reported on the selected day whose time has not been booked yet.
+  const waiting = selected ? (pendingOn.get(selected) ?? []) : [];
+  const waitingPlatforms = [...new Set(waiting.map((p) => PLATFORM_LABEL[p.platform]))];
 
   return (
     <figure className="flex flex-col gap-2">
@@ -189,10 +207,10 @@ export function PlayCalendar({
                   data-date={date}
                   aria-pressed={selected === date}
                   onClick={() => toggle(date)}
-                  className={`h-3 w-3 rounded-[3.5px] ${selected === date ? "heat-selected outline-2 outline-offset-1" : ""} ${date === record?.date ? "heat-record" : ""}`}
+                  className={`h-3 w-3 rounded-[3.5px] ${selected === date ? "heat-selected outline-2 outline-offset-1" : ""} ${date === record?.date ? "heat-record" : ""} ${pendingOn.has(date) ? "heat-pending" : ""}`}
                   style={heatStyle(heatLevel(minutesOn.get(date) ?? 0))}
-                  title={`${label(date)}: ${minutesOn.has(date) ? formatMinutes(minutesOn.get(date)!) : "nicht gespielt"}${date === record?.date ? " · Rekordtag" : ""}`}
-                  aria-label={`${label(date)}: ${minutesOn.has(date) ? formatMinutes(minutesOn.get(date)!) : "nicht gespielt"}${date === record?.date ? ", Rekordtag" : ""}`}
+                  title={`${label(date)}: ${dayText(date)}${date === record?.date ? " · Rekordtag" : ""}`}
+                  aria-label={`${label(date)}: ${dayText(date)}${date === record?.date ? ", Rekordtag" : ""}`}
                 >
                   {date === record?.date ? <Icon name="crown" className="heat-crown" /> : null}
                 </button>
@@ -226,7 +244,7 @@ export function PlayCalendar({
                 An keinem Tag hast du länger gespielt.
               </p>
             ) : null}
-            {playedGames.length === 0 ? (
+            {playedGames.length === 0 && waiting.length === 0 ? (
               <p className="text-sm text-muted">An diesem Tag ist keine Spielzeit erfasst.</p>
             ) : (
               <ul className="flex flex-col gap-1">
@@ -246,8 +264,30 @@ export function PlayCalendar({
                     </li>
                   );
                 })}
+                {waiting
+                  .filter((p) => !played.has(p.gameId))
+                  .map((p) => {
+                    const game = byId.get(p.gameId);
+                    if (!game) return null;
+                    return (
+                      <li key={`pending-${p.gameId}`}>
+                        <Link href={gameHref(p.gameId)} className="flex items-center gap-3 rounded-xl p-1 hover:bg-surface">
+                          <GameCover game={game} className="w-9 shrink-0 !rounded-md" />
+                          <span className="min-w-0 flex-1 truncate text-sm">{game.title}</span>
+                          <span className="shrink-0 text-sm text-muted">Zeit folgt</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
               </ul>
             )}
+            {waiting.length > 0 ? (
+              <p className="text-xs text-muted">
+                {waitingPlatforms.join(" und ")} {waitingPlatforms.length > 1 ? "melden" : "meldet"}, dass du an diesem Tag gespielt
+                hast, aber noch ohne Spielzeit{waiting.some((p) => played.has(p.gameId)) ? " (sie fehlt in der Zeit oben)" : ""}. Sie
+                kommt mit einem späteren Sync, bei der PlayStation meist, sobald das Spiel ganz geschlossen ist.
+              </p>
+            ) : null}
             {playedGames.some(([, entry]) => entry.estimated) ? <p className="text-xs text-muted">* geschätzt</p> : null}
           </div>
         ) : null}
@@ -257,6 +297,14 @@ export function PlayCalendar({
         <span>
           An <span className="num text-sm text-text">{minutesOn.size}</span> Tagen gespielt · Tag antippen für Details
         </span>
+        {pendingOn.size > 0 ? (
+          <span className="flex basis-full items-center gap-1.5">
+            <span className="heat-screen heat-legend flex items-center">
+              <span className="heat-pending h-3 w-3 rounded-[3.5px]" style={heatStyle(0)} />
+            </span>
+            gespielt, Zeit folgt mit einem späteren Sync
+          </span>
+        ) : null}
         {record ? (
           <button type="button" onClick={showRecord} className="record-link basis-full" title="Zum Tag mit der meisten Spielzeit">
             <Icon name="crown" className="record-link-crown h-4 w-4" />
