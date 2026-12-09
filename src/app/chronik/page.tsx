@@ -10,6 +10,7 @@ import { Button, Card, isRare, Notice, readRareLimit, rareLimitLabel, Segmented 
 import { buildChronicle, chronicleYears, type ChronicleEvent, type ChronicleKind } from "@/core/chronicle";
 import { ACHIEVEMENT_PLATFORM_LABEL, DEVICE_LABEL, formatHours, PLATFORM_LABEL } from "@/core/labels";
 import type { Library, RawData } from "@/core/library";
+import { formatRating } from "@/core/my-data";
 import type { RareLimit } from "@/core/rare";
 import { memoPerObject } from "@/lib/memo";
 
@@ -87,7 +88,7 @@ function describe(event: ChronicleEvent, library: Library): { title: ReactNode; 
     case "platinum":
       return { title: "Platin-Trophäe", line: `${name}${event.achievement?.rarityPercent != null ? ` · ${formatPercent(event.achievement.rarityPercent)} % der Spieler` : ""}` };
     case "finished":
-      return { title: name, line: game?.rating != null ? `Durchgespielt · ${"★".repeat(game.rating)}` : "Durchgespielt" };
+      return { title: name, line: game?.rating != null ? `Durchgespielt · ★ ${formatRating(game.rating)}` : "Durchgespielt" };
     case "rare":
       return {
         title: event.achievement?.name ?? "Seltener Erfolg",

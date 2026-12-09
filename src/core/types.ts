@@ -24,7 +24,7 @@ export const CONNECTION_STATUSES = [
 ] as const;
 export type ConnectionStatus = (typeof CONNECTION_STATUSES)[number];
 
-export const GAME_STATUSES = ["backlog", "playing", "completed", "dropped"] as const;
+export const GAME_STATUSES = ["backlog", "playing", "completed", "postgame", "dropped"] as const;
 export type GameStatus = (typeof GAME_STATUSES)[number];
 
 /** Postgres schema that holds every table of this app (the project may be shared). */

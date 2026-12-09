@@ -10,6 +10,7 @@ import { Card, Figure, Notice, RankBadge, StatTile, type Trend } from "@/compone
 import { formatHours, formatMinutes, PLATFORM_LABEL } from "@/core/labels";
 import { countsAppsInTotal, lifetimeByPlatform, playTrend, previousStretch, rangeEndingToday, topGames, totalInRange, type Range } from "@/core/library";
 import { addDays, dateRange, monthKey, toLocalDate, weekStart } from "@/core/time";
+import { isFinished } from "@/core/my-data";
 import type { PlatformId } from "@/core/types";
 
 /** Sunday first, as Date.getUTCDay counts. */
@@ -39,7 +40,7 @@ export default function DashboardPage() {
           if (change.direction === "same") return { direction: "same", amount: "gleich", label: `wie ${unit}` };
           return { direction: change.direction, amount: formatHours(Math.abs(change.minutes)), label: `zur ${unit}` };
         };
-        const completed = library.games.filter((g) => !g.hidden && g.status === "completed").length;
+        const completed = library.games.filter((g) => !g.hidden && isFinished(g.status)).length;
         const visible = library.games.filter((g) => !g.hidden);
         const totalMinutes = library.games.filter((g) => withApps || !g.hidden).reduce((s, g) => s + g.totalMinutes, 0);
         const top = topGames(library.days, rangeEndingToday(today, 30), 5);

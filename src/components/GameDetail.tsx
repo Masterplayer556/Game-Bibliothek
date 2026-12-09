@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { DEVICE_LABEL, formatHours, formatMinutes, PLATFORM_LABEL, STATUS_LABEL } from "@/core/labels";
 import { deviceTotals } from "@/core/library";
-import { RATING_MAX } from "@/core/my-data";
+import { formatRating } from "@/core/my-data";
 import { toLocalDate } from "@/core/time";
 import type { DeviceKind, PlatformId } from "@/core/types";
 import { ShareBars } from "./charts";
@@ -67,9 +67,9 @@ export function GameDetail({ id }: { id: string }) {
                   {game.rating != null || game.completedOn ? (
                     <span className="text-sm text-white/85">
                       {game.rating != null ? (
-                        <span aria-label={`Bewertung ${game.rating} von ${RATING_MAX}`} className="tracking-wider text-highlight-fill [text-shadow:0_0_10px_rgb(255_184_31/0.55)]">
-                          {"★".repeat(game.rating)}
-                          <span className="text-white/35">{"★".repeat(RATING_MAX - game.rating)}</span>
+                        <span aria-label={`Bewertung ${formatRating(game.rating)}`}>
+                          <span className="text-highlight-fill [text-shadow:0_0_10px_rgb(255_184_31/0.55)]">★</span>{" "}
+                          <span className="num font-semibold text-white">{formatRating(game.rating)}</span>
                         </span>
                       ) : null}
                       {game.rating != null && game.completedOn ? " · " : ""}

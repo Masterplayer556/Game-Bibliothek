@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DEVICE_LABEL, formatHours, formatMinutes, PLATFORM_LABEL } from "@/core/labels";
 import type { Library } from "@/core/library";
+import { formatRating } from "@/core/my-data";
 import type { DeviceKind, PlatformId } from "@/core/types";
 import type { WrappedYear } from "@/core/wrapped";
 import { deliverCard, renderCard, type CardImage, type DeliverResult } from "@/lib/export-image";
@@ -300,9 +301,8 @@ function buildCards(w: WrappedYear, library: Library): CardDef[] {
                 <Cover library={library} id={r.gameId} className="w-12 shrink-0" />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 font-display text-lg font-semibold leading-tight">{title(library, r.gameId)}</span>
-                  <span className="text-highlight" aria-label={`${r.rating} von 5 Sternen`}>
-                    {"★".repeat(r.rating)}
-                    <span className="opacity-30">{"★".repeat(5 - r.rating)}</span>
+                  <span className="block text-highlight" aria-label={`Bewertung ${formatRating(r.rating)}`}>
+                    ★ <span className="num font-semibold">{formatRating(r.rating)}</span>
                   </span>
                 </span>
               </li>
