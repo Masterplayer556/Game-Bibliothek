@@ -19,7 +19,9 @@
 //    The sync then stores a snapshot with the same total and the new `lastPlayedAt`. Such a day
 //    is «pending» (see PendingDay) until the total grows; that difference is shared evenly by
 //    the pending days and the day of a newer `lastPlayedAt`, estimated if there is more than one
-//    day (see snapshotsToDays).
+//    day (see snapshotsToDays). A newer session that started too short a time before the
+//    snapshot to hold its share gets nothing: the time is the old session's (booked when the
+//    game was closed to start the new one), and the new session's day is pending in turn.
 // 4. Real per-day data wins over snapshots. The two are never added together.
 // 5. Overlapping per-day sources: an import (Nintendo Store history) is a per-game, per-day
 //    value without a reliable device. If any native source has data for the same game and
@@ -135,9 +137,22 @@ export function snapshotsToDays(snapshots: readonly SnapshotRow[]): {
     }
 
     if (pending.length > 0) {
-      // Late booking: the pending days and a newer session share the difference.
+      // Late booking: the pending days and a newer session share the difference. The newer
+      // session cannot hold more than the time since it started; if its even share is more,
+      // it only just started (the old session was booked when the game was closed to start
+      // it) and its own time follows later: it becomes the new pending day.
       const dates = [...new Set(pending.map((p) => p.date))];
-      if (newSession && lastPlayed <= curTime) dates.push(toLocalDate(lastPlayed));
+      const newer = newSession && lastPlayed <= curTime;
+      let next: PendingDay[] = [];
+      if (newer) {
+        const newDate = toLocalDate(lastPlayed);
+        const even = Math.floor(delta / new Set([...dates, newDate]).size);
+        if (Math.floor((curTime - lastPlayed) / 60_000) < even) {
+          next = [{ platformGameId: cur.platformGameId, date: newDate, at: cur.lastPlayedAt! }];
+        } else {
+          dates.push(newDate);
+        }
+      }
       const unique = [...new Set(dates)].sort();
       const estimated = unique.length > 1;
       const share = Math.floor(delta / unique.length);
@@ -147,7 +162,8 @@ export function snapshotsToDays(snapshots: readonly SnapshotRow[]): {
           add(cur.platformGameId, part.date, part.minutes, estimated || part.spread);
         }
       });
-      pending = [];
+      pending = next;
+      if (next.length > 0) pendingFrom = lastPlayed;
       continue;
     }
 

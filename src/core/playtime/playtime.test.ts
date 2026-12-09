@@ -134,6 +134,23 @@ describe("snapshotsToDays: late bookings", () => {
     ]);
   });
 
+  it("gives the time to the pending day when a new session started just before the sync", () => {
+    // The real case: GTA VI started again on Wednesday 9.12. at 14:39, sync at 14:40, and Sony
+    // booked Sunday's session (+355) only then. Wednesday is pending in turn.
+    const wednesday = snap("2026-12-09T13:40:53Z", 3869, "2026-12-09T13:39:01Z");
+    const { days, pending } = snapshotsToDays([saturday, sundayReported, wednesday]);
+    expect(days).toEqual([expect.objectContaining({ date: "2026-12-06", minutes: 355, estimated: false })]);
+    expect(pending).toEqual([{ platformGameId: "g1", date: "2026-12-09", at: "2026-12-09T13:39:01Z" }]);
+
+    // Wednesday's session is booked with a later sync.
+    const later = snapshotsToDays([saturday, sundayReported, wednesday, snap("2026-12-09T21:00:00Z", 3989, "2026-12-09T13:39:01Z")]);
+    expect(later.days.map((d) => [d.date, d.minutes, d.estimated])).toEqual([
+      ["2026-12-06", 355, false],
+      ["2026-12-09", 120, false],
+    ]);
+    expect(later.pending).toEqual([]);
+  });
+
   it("collects several pending days and shares the time among them", () => {
     const { days, pending } = snapshotsToDays([
       saturday,
