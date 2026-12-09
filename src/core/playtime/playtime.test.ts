@@ -151,6 +151,36 @@ describe("snapshotsToDays: late bookings", () => {
     expect(later.pending).toEqual([]);
   });
 
+  it("takes a new «last played» that is the pending session's end as its close, not a new session", () => {
+    // The real case: the Wednesday session from 14:39 was booked at 23:08 (+497) with «last
+    // played» 22:56, which is 14:39 + 497 minutes. Nothing is pending afterwards.
+    const { days, pending } = snapshotsToDays([
+      saturday,
+      sundayReported,
+      snap("2026-12-09T13:40:53Z", 3869, "2026-12-09T13:39:01Z"),
+      snap("2026-12-09T22:08:18Z", 4366, "2026-12-09T21:56:37Z"),
+    ]);
+    expect(days.map((d) => [d.date, d.minutes, d.estimated])).toEqual([
+      ["2026-12-06", 355, false],
+      ["2026-12-09", 497, false],
+    ]);
+    expect(pending).toEqual([]);
+  });
+
+  it("puts a closed session that ran past midnight onto both days", () => {
+    // Started Monday 22:00, closed Tuesday 01:00 (Zurich), booked 180 minutes.
+    const { days, pending } = snapshotsToDays([
+      snap("2026-03-09T18:00:00Z", 100, "2026-03-08T18:00:00Z"),
+      snap("2026-03-09T21:05:00Z", 100, "2026-03-09T21:00:00Z"),
+      snap("2026-03-10T08:00:00Z", 280, "2026-03-10T00:00:00Z"),
+    ]);
+    expect(days.map((d) => [d.date, d.minutes, d.estimated])).toEqual([
+      ["2026-03-09", 120, false],
+      ["2026-03-10", 60, false],
+    ]);
+    expect(pending).toEqual([]);
+  });
+
   it("collects several pending days and shares the time among them", () => {
     const { days, pending } = snapshotsToDays([
       saturday,

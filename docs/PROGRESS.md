@@ -46,6 +46,7 @@ Anlass: GTA VI am Sonntag 6.12. gespielt, die App zeigte den Tag leer. Sony meld
 - **Grenze**: Ein Spiel, das nur kurz geöffnet wurde (unter einer Minute), meldet auch ein neues «zuletzt gespielt» ohne Zeit. Dann bleibt der Tag offen, und die Zeit der nächsten Sitzung wird geschätzt mit ihm geteilt.
 - Für GTA VI wurde der fehlende Snapshot vom 6.12. (Sync 21:42) von Hand nachgetragen.
 - **Nachtrag 09.12.2026:** GTA VI am Mittwoch um 14:39 wieder gestartet, Sync um 14:40 mit +355 Min. Die Regel oben teilte das zur Hälfte auf Sonntag und Mittwoch, obwohl die neue Sitzung erst 2 Minuten lief. Jetzt: Eine neue Sitzung bekommt nichts, wenn seit ihrem Start weniger Zeit vergangen ist als ihr gleicher Anteil. Die Zeit gehört dann der alten Sitzung (Sony bucht sie, wenn das Spiel zum Neustart geschlossen wird), und der Tag der neuen Sitzung wird selbst «offen». So: 355 Min., Mi: «Zeit folgt».
+- **Nachtrag 2 (09.12.2026):** Um 23:08 kam die Mittwoch-Sitzung (+497 Min.) mit «zuletzt gespielt 22:56». Das ist genau 14:39 + 497 Min., also das **Ende** der Sitzung: Sony meldet auch das Schliessen. Die Regel oben las es als neuen Start, und Mittwoch blieb umrandet. Jetzt: Gibt es eine offene Sitzung und ist ihr Start plus die gebuchten Minuten der neue «zuletzt gespielt» (±5 Min., `SESSION_END_TOLERANCE_MIN`), ist sie geschlossen. Nichts bleibt offen, und die Zeit geht genau auf die Tage zwischen Start und Ende (`splitByDays`, auch über Mitternacht).
 
 ## Mehr Details im Design (04.12.2026)
 
