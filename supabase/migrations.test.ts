@@ -93,7 +93,7 @@ describe("migrations", () => {
 });
 
 describe("rating and «Durchgespielt am»", () => {
-  it("lets the owner save them, a rating only from 1 to 5", async () => {
+  it("lets the owner save them, a rating only from 1 to 10", async () => {
     const saved = await as("authenticated", owner, async () =>
       (await db.query<{ rating: number; completed_on: string }>(
         "update game_bibliothek.game_user_data set rating = 4, completed_on = '2026-11-20' returning rating, completed_on::text",
@@ -101,7 +101,21 @@ describe("rating and «Durchgespielt am»", () => {
     );
     expect(saved).toEqual([{ rating: 4, completed_on: "2026-11-20" }]);
     await expect(
-      as("authenticated", owner, () => db.query("update game_bibliothek.game_user_data set rating = 6")),
+      as("authenticated", owner, () => db.query("update game_bibliothek.game_user_data set rating = 11")),
+    ).rejects.toThrow(/check constraint/);
+    const ten = await as("authenticated", owner, async () =>
+      (await db.query<{ rating: number }>("update game_bibliothek.game_user_data set rating = 10 returning rating")).rows,
+    );
+    expect(ten).toEqual([{ rating: 10 }]);
+  });
+
+  it("knows the status «Post-Game», but no made-up status", async () => {
+    const saved = await as("authenticated", owner, async () =>
+      (await db.query<{ status: string }>("update game_bibliothek.game_user_data set status = 'postgame' returning status")).rows,
+    );
+    expect(saved).toEqual([{ status: "postgame" }]);
+    await expect(
+      as("authenticated", owner, () => db.query("update game_bibliothek.game_user_data set status = 'finished'")),
     ).rejects.toThrow(/check constraint/);
   });
 

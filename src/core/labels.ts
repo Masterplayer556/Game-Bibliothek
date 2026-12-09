@@ -28,6 +28,7 @@ export const STATUS_LABEL: Record<GameStatus, string> = {
   backlog: "Backlog",
   playing: "Am Spielen",
   completed: "Durchgespielt",
+  postgame: "Post-Game",
   dropped: "Abgebrochen",
 };
 

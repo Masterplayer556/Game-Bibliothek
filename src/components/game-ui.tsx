@@ -81,6 +81,7 @@ export function shelfMark(game: Pick<LibraryGame, "title" | "platforms" | "relea
 /** Colours of the status pill on a cover. */
 export const STATUS_LOOK: Record<GameStatus, string> = {
   completed: "bg-linear-to-br from-[#2ed47a] to-[#0fa36b]",
+  postgame: "bg-linear-to-br from-[#2ec5ff] to-[#2f6bff]",
   playing: "bg-linear-to-br from-[#8b6bff] to-[#e8399b]",
   backlog: "bg-linear-to-br from-[#ffbf2e] to-[#ff8a1f] !text-[#2e1a00]",
   dropped: "bg-linear-to-br from-[#8d8aa8] to-[#5f5a80]",
@@ -89,6 +90,7 @@ export const STATUS_LOOK: Record<GameStatus, string> = {
 /** Text colours for the status in lists. */
 export const STATUS_TONE: Record<GameStatus, string> = {
   completed: "text-success",
+  postgame: "text-[#2f9bff]",
   playing: "text-[var(--color-section-review-ink)]",
   backlog: "text-highlight",
   dropped: "text-muted",

@@ -22,6 +22,9 @@
 //    day (see snapshotsToDays). A newer session that started too short a time before the
 //    snapshot to hold its share gets nothing: the time is the old session's (booked when the
 //    game was closed to start the new one), and the new session's day is pending in turn.
+//    Unless the new `lastPlayedAt` is the pending session's start plus the booked minutes:
+//    then it is that session's end (PlayStation reports the close too), nothing is pending,
+//    and the time goes onto the days between start and end (see splitByDays).
 // 4. Real per-day data wins over snapshots. The two are never added together.
 // 5. Overlapping per-day sources: an import (Nintendo Store history) is a per-game, per-day
 //    value without a reliable device. If any native source has data for the same game and
@@ -71,6 +74,27 @@ export interface PlaytimeWarning {
 }
 
 export const ESTIMATE_GAP_MS = 48 * 60 * 60 * 1000;
+
+/** How far start + booked minutes may be from a new «last played» to count as the session's end. */
+export const SESSION_END_TOLERANCE_MIN = 5;
+
+/** `minutes` played from `fromMs` to `toMs`, onto each day in proportion to its share of that time. */
+export function splitByDays(minutes: number, fromMs: number, toMs: number): { date: LocalDate; minutes: number }[] {
+  const parts: { date: LocalDate; ms: number }[] = [];
+  for (let day = toLocalDate(fromMs); ; day = addDays(day, 1)) {
+    const ms = Math.min(toMs, localDayStart(addDays(day, 1))) - Math.max(fromMs, localDayStart(day));
+    if (ms > 0) parts.push({ date: day, ms });
+    if (localDayStart(addDays(day, 1)) >= toMs) break;
+  }
+  const span = parts.reduce((sum, p) => sum + p.ms, 0);
+  if (parts.length <= 1 || span <= 0) return [{ date: toLocalDate(toMs), minutes }];
+  let left = minutes;
+  return parts.map((p, i) => {
+    const share = i === parts.length - 1 ? left : Math.round((minutes * p.ms) / span);
+    left -= share;
+    return { date: p.date, minutes: share };
+  });
+}
 
 /**
  * A day the platform reported play on (`lastPlayedAt`) without adding time to the total yet.
@@ -141,8 +165,19 @@ export function snapshotsToDays(snapshots: readonly SnapshotRow[]): {
       // session cannot hold more than the time since it started; if its even share is more,
       // it only just started (the old session was booked when the game was closed to start
       // it) and its own time follows later: it becomes the new pending day.
-      const dates = [...new Set(pending.map((p) => p.date))];
       const newer = newSession && lastPlayed <= curTime;
+      // One pending session whose start plus the booked minutes is the new «last played»: that
+      // is the end of the session (the platform reports the close), not a new one. Start and
+      // end are known, so the time goes exactly onto the days it was played.
+      const only = pending.length === 1 ? pending[0]! : null;
+      if (newer && only && Math.abs((lastPlayed - new Date(only.at).getTime()) / 60_000 - delta) <= SESSION_END_TOLERANCE_MIN) {
+        for (const part of splitByDays(delta, new Date(only.at).getTime(), lastPlayed)) {
+          add(cur.platformGameId, part.date, part.minutes, false);
+        }
+        pending = [];
+        continue;
+      }
+      const dates = [...new Set(pending.map((p) => p.date))];
       let next: PendingDay[] = [];
       if (newer) {
         const newDate = toLocalDate(lastPlayed);

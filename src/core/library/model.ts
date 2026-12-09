@@ -48,7 +48,7 @@ export interface LibraryGame {
   hideFromPile: boolean;
   /** Not a game (YouTube, system apps): hidden from lists and statistics. */
   hidden: boolean;
-  /** My rating, 1 to 5 stars; null = not rated. */
+  /** My rating, 1 to 10; null = not rated. */
   rating: number | null;
   /** The day I finished it («Durchgespielt am»). */
   completedOn: LocalDate | null;

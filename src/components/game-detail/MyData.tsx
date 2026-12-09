@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { STATUS_LABEL } from "@/core/labels";
 import type { LibraryGame } from "@/core/library";
-import { nextRating, RATING_MAX, statusChange } from "@/core/my-data";
+import { formatRating, nextRating, RATING_MAX, statusChange } from "@/core/my-data";
 import { toLocalDate } from "@/core/time";
 import { GAME_STATUSES, type GameStatus } from "@/core/types";
 import { saveUserData, type UserDataPatch } from "@/lib/library-data";
@@ -61,9 +61,9 @@ export function MyData({ game, userId, reload }: { game: LibraryGame; userId: st
         </div>
       </div>
       <div className="grid grid-cols-1 gap-stack sm:grid-cols-2">
-        <div className="flex flex-col gap-1 text-sm font-medium">
+        <div className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
           <span id={`rating-${game.id}`}>Bewertung</span>
-          <div role="group" aria-labelledby={`rating-${game.id}`} className="flex items-center gap-1">
+          <div role="group" aria-labelledby={`rating-${game.id}`} className="flex flex-wrap items-center gap-0.5">
             {Array.from({ length: RATING_MAX }, (_, i) => i + 1).map((n) => {
               const on = game.rating != null && n <= game.rating;
               return (
@@ -72,15 +72,19 @@ export function MyData({ game, userId, reload }: { game: LibraryGame; userId: st
                   type="button"
                   disabled={busy}
                   aria-pressed={game.rating === n}
-                  aria-label={`${n} von ${RATING_MAX} Sternen${game.rating === n ? " (nochmals tippen entfernt die Bewertung)" : ""}`}
+                  aria-label={`${n} von ${RATING_MAX}${game.rating === n ? " (nochmals tippen entfernt die Bewertung)" : ""}`}
                   onClick={() => save({ rating: nextRating(game.rating, n) })}
-                  className={`grid h-10 w-10 place-items-center rounded-full transition-colors ${on ? "text-highlight" : "text-muted opacity-50 hover:opacity-100"}`}
+                  className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${on ? "text-highlight" : "text-muted opacity-50 hover:opacity-100"}`}
                 >
-                  <Icon name="star" className="h-6 w-6" />
+                  <Icon name="star" className="h-5 w-5" />
                 </button>
               );
             })}
-            {game.rating == null ? <span className="ml-1 text-xs font-normal text-muted">noch keine</span> : null}
+            {game.rating == null ? (
+              <span className="ml-1 text-xs font-normal text-muted">noch keine</span>
+            ) : (
+              <span className="num ml-1.5 text-base font-semibold">{formatRating(game.rating)}</span>
+            )}
           </div>
         </div>
         <label className="flex flex-col gap-1 text-sm font-medium">
