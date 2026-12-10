@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PLATFORM_LABEL } from "@/core/labels";
-import type { LibraryGame } from "@/core/library";
+import { VERSION_LABEL, type LibraryGame } from "@/core/library";
 import { deleteManualEntry, mergeGames, splitEntry } from "@/lib/library-data";
 import { getSupabase } from "@/lib/supabase";
 import { gameHref } from "../game-ui";
@@ -39,7 +39,8 @@ export function Entries({
             <span className="flex min-w-0 flex-col">
               <span className="truncate">{e.title}</span>
               <span className="text-xs text-muted">
-                {PLATFORM_LABEL[e.platform]} · Quelle {e.source}
+                {PLATFORM_LABEL[e.platform]}
+                {e.version ? ` · ${VERSION_LABEL[e.version]}-Version` : ""} · Quelle {e.source}
                 {e.owned ? "" : " · nicht mehr im Besitz"}
               </span>
             </span>

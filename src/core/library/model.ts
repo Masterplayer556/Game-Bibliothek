@@ -4,6 +4,7 @@ import { toLocalDate } from "../time";
 import type { DeviceKind, GameStatus, LocalDate, PlatformId } from "../types";
 import type { TimeToBeat } from "../igdb/time-to-beat";
 import type { PlatformGameRow, RawData } from "./rows";
+import { gameVersion, type GameVersion } from "./versions";
 
 export interface PlatformEntry {
   id: string;
@@ -21,6 +22,8 @@ export interface PlatformEntry {
   lastPlayedAt: string | null;
   /** null = the platform has no achievements */
   achievements: { unlocked: number; total: number } | null;
+  /** PS4 or PS5 version of a PlayStation game, if the product id tells. */
+  version: GameVersion | null;
 }
 
 export interface LibraryGame {
@@ -142,6 +145,7 @@ export function buildLibrary(raw: RawData): Library {
           r.achievements_total != null
             ? { unlocked: r.achievements_unlocked ?? 0, total: r.achievements_total }
             : null,
+        version: gameVersion(r.platform, r.external_id),
       }))
       .sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform));
 

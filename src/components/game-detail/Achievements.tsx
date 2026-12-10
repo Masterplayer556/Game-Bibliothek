@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { achievementSummary, mergeAchievements, orderAchievements, type AchievementFilter, type AchievementOrder } from "@/core/achievements";
+import { achievementSummary, mergeAchievements, orderAchievements, type AchievementOrder } from "@/core/achievements";
 import { ACHIEVEMENT_PLATFORM_LABEL, PLATFORM_LABEL } from "@/core/labels";
-import type { LibraryGame, RawData } from "@/core/library";
-import type { PlatformId } from "@/core/types";
+import { VERSION_LABEL, type LibraryGame, type PlatformEntry, type RawData } from "@/core/library";
 import { formatDay } from "../game-ui";
 import { Icon } from "../Icon";
 import { Card, Medal, Notice, RareBadge, readRareLimit, Segmented, SegmentedProgress } from "../ui";
@@ -21,7 +20,8 @@ function AchievementIcon({ url }: { url: string | null }) {
 }
 
 export function Achievements({ game, raw }: { game: LibraryGame; raw: RawData }) {
-  const [filter, setFilter] = useState<AchievementFilter>("all");
+  // «all» or the id of one entry: two PlayStation versions can each have their own list.
+  const [filter, setFilter] = useState<string>("all");
   const [order, setOrder] = useState<AchievementOrder>("date");
   const rareLimit = readRareLimit(raw.settings);
   const withAchievements = game.entries.filter((e) => e.achievements && e.achievements.total > 0);
@@ -36,10 +36,14 @@ export function Achievements({ game, raw }: { game: LibraryGame; raw: RawData })
       </Card>
     );
   }
-  const platformName = (p: PlatformId) => ACHIEVEMENT_PLATFORM_LABEL[p] ?? PLATFORM_LABEL[p];
+  // «PlayStation», or «PS4» and «PS5» when two versions both have a list.
+  const platformName = (e: PlatformEntry) =>
+    e.version && withAchievements.some((o) => o !== e && o.platform === e.platform)
+      ? VERSION_LABEL[e.version]
+      : (ACHIEVEMENT_PLATFORM_LABEL[e.platform] ?? PLATFORM_LABEL[e.platform]);
   const several = withAchievements.length > 1;
   const joined = several && filter === "all";
-  const shown = joined ? withAchievements : withAchievements.filter((e) => filter === "all" || e.platform === filter);
+  const shown = joined ? withAchievements : withAchievements.filter((e) => filter === "all" || e.id === filter);
   const visible = shown.length > 0 ? shown : withAchievements;
   const platformOf = new Map(visible.map((e) => [e.id, e.platform] as const));
   const stored = raw.achievements.filter((a) => platformOf.has(a.platform_game_id));
@@ -73,8 +77,8 @@ export function Achievements({ game, raw }: { game: LibraryGame; raw: RawData })
         <Segmented
           label="Plattform"
           options={[
-            { id: "all" as AchievementFilter, label: "Zusammen" },
-            ...withAchievements.map((e) => ({ id: e.platform as AchievementFilter, label: platformName(e.platform) })),
+            { id: "all", label: "Zusammen" },
+            ...withAchievements.map((e) => ({ id: e.id, label: platformName(e) })),
           ]}
           value={filter}
           onChange={setFilter}
@@ -95,13 +99,13 @@ export function Achievements({ game, raw }: { game: LibraryGame; raw: RawData })
       {visible.map((e) => (
         <div key={e.id} className="flex flex-col gap-1.5">
           <div className={`flex items-baseline justify-between ${joined ? "text-xs text-muted" : "text-sm font-semibold"}`}>
-            <span>{platformName(e.platform)}</span>
+            <span>{platformName(e)}</span>
             <span className={joined ? "tabular-nums" : "num text-lg leading-none"}>
               {e.achievements!.unlocked}
               <span className="text-xs text-muted"> / {e.achievements!.total}</span>
             </span>
           </div>
-          {joined ? null : <SegmentedProgress value={e.achievements!.unlocked} max={e.achievements!.total} label={`Erfolge ${platformName(e.platform)}`} className="!h-3" />}
+          {joined ? null : <SegmentedProgress value={e.achievements!.unlocked} max={e.achievements!.total} label={`Erfolge ${platformName(e)}`} className="!h-3" />}
         </div>
       ))}
       {joined ? (
@@ -123,7 +127,7 @@ export function Achievements({ game, raw }: { game: LibraryGame; raw: RawData })
                   </span>
                   {m.description ? <span className="block text-xs text-muted">{m.description}</span> : null}
                   <span className="block text-xs text-muted">
-                    {m.platforms.map((p) => `${platformName(p)} ${m.unlockedOn.includes(p) ? "✓" : "–"}`).join(" · ")}
+                    {m.platforms.map((p) => `${ACHIEVEMENT_PLATFORM_LABEL[p] ?? PLATFORM_LABEL[p]} ${m.unlockedOn.includes(p) ? "✓" : "–"}`).join(" · ")}
                   </span>
                 </span>
                 <span className="shrink-0 text-right text-xs text-muted">
