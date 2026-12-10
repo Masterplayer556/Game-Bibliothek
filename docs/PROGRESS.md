@@ -28,6 +28,13 @@ Alle Phasen sind gebaut. Offen:
 2. **Marcel:** Weitere Switch-Spiele als Video aufnehmen und im Claude-Projekt mit dem Prompt aus `PROMPT-NINTENDO-VIDEO-IMPORT.md` in CSV-Dateien umwandeln; dann in der App importieren.
 3. **Später:** Minecraft-Mods (`ADDING-A-PLATFORM.md`).
 
+## Ungespielte PlayStation-Version ausblenden (10.12.2026)
+
+Anlass: Hollow Knight auf der PS4 durchgespielt (35/35), die PS5-Version aus Versehen geladen (1,5 Min. offen, 0 Trophäen, eigene Trophäenliste). Das Spiel zeigte bei den Erfolgen «Zusammen 35/100» und zwei Reiter «PlayStation». Viele Spiele haben so eine PS4- und eine PS5-Version.
+
+- **`dropUnplayedVersions`** (`src/core/library/versions.ts`, angewendet im `LibraryProvider` vor `dedupeSharedTrophyLists`): Hat ein Spiel mehrere PlayStation-Versionen und wurde mindestens eine gespielt (Spielzeit oder eine Trophäe), fallen die ungespielten weg: kein Eintrag, keine Trophäenliste, kein Gerät. Nur in der Anzeige, die Datenbank bleibt gleich. Wird die Version später gespielt, ist sie von selbst wieder da. Wurde keine Version gespielt, bleiben alle.
+- **Version** (`PlatformEntry.version`, `gameVersion`): aus der Produkt-ID, «CUSA…» = PS4, «PPSA…» = PS5 (`device_kind` ist die Konsole, nicht die Version). Die Erfolge-Karte hat jetzt einen Reiter pro Eintrag statt pro Plattform und heisst «PS4» / «PS5», wenn zwei Versionen eine Liste haben; «Plattform-Einträge» zeigt «PlayStation · PS4-Version».
+
 ## Status «Post-Game», Bewertung 1–10 (09.12.2026)
 
 Wunsch von Marcel.

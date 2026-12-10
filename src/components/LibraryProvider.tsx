@@ -3,7 +3,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { dedupeSharedTrophyLists } from "@/core/achievements";
-import { buildLibrary, type Library, type RawData } from "@/core/library";
+import { buildLibrary, dropUnplayedVersions, type Library, type RawData } from "@/core/library";
 import { loadRawData, loadRawParts, ReloadOrder, type RawPart } from "@/lib/library-data";
 import { startDeviceBackup } from "@/lib/device-backup";
 import { readCache, writeCache } from "@/lib/offline-cache";
@@ -142,9 +142,10 @@ export function LibraryProvider({ session, children }: { session: Session; child
 
   const sync = useSyncRun(useCallback(() => void reload(), [reload]));
 
-  // A trophy list shared by two versions counts once. Done here, on the whole data, so a
-  // partial reload never joins a list twice.
-  const shown = useMemo(() => (raw ? dedupeSharedTrophyLists(raw) : null), [raw]);
+  // A trophy list shared by two versions counts once, and a PlayStation version never played
+  // (only downloaded) is left out when another version was played. Done here, on the whole
+  // data, so a partial reload never joins a list twice.
+  const shown = useMemo(() => (raw ? dedupeSharedTrophyLists(dropUnplayedVersions(raw)) : null), [raw]);
   const library = useMemo(() => (shown ? buildLibrary(shown) : null), [shown]);
   const value = useMemo(
     () => ({ session, raw: shown, library, error, reload, sync, cachedAt }),

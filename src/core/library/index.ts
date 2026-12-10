@@ -9,6 +9,7 @@
 //   game    – numbers of one game
 //   health  – sync health
 //   period  – the periods under «Statistiken» and their totals
+//   versions – PS4 and PS5 versions of one game
 export * from "./rows";
 export * from "./model";
 export * from "./stats";
@@ -17,3 +18,4 @@ export * from "./filter";
 export * from "./game";
 export * from "./health";
 export * from "./period";
+export * from "./versions";
