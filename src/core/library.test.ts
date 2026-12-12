@@ -401,6 +401,15 @@ describe("time to beat", () => {
     expect(timeToBeatSummary(withTimes().byId.get("g-peg")!)).toBeNull();
   });
 
+  it("leaves out values that contradict the order rushed ≤ normal ≤ everything", () => {
+    const steps = (t: { hastily: number | null; normally: number | null; completely: number | null }) =>
+      timeToBeatSummary({ timeToBeat: { ...t, count: 9 }, totalMinutes: 0 })?.steps.map((s) => s.kind);
+    // IGDB: rushed 120 h, normal 96 h, everything 160 h
+    expect(steps({ hastily: 7200, normally: 5760, completely: 9600 })).toEqual(["normally", "completely"]);
+    expect(steps({ hastily: 600, normally: 900, completely: 800 })).toEqual(["hastily", "normally"]);
+    expect(steps({ hastily: 900, normally: null, completely: 600 })).toEqual(["completely"]);
+  });
+
   it("sorts short games first, unknown length last", () => {
     expect(filterLibrary(withTimes().games, { sort: "short" }).map((g) => g.id)).toEqual(["g-hk", "g-mc", "g-peg"]);
   });

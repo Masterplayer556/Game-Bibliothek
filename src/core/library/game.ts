@@ -53,17 +53,37 @@ export interface TimeToBeatSummary {
   progress: number;
 }
 
+type Times = Pick<NonNullable<LibraryGame["timeToBeat"]>, TimeToBeatKind>;
+
+/**
+ * IGDB averages each value over whoever answered it, so a rushed run can come out longer than
+ * a normal one. A value that breaks the order rushed ≤ normal ≤ everything is dropped (normal
+ * wins; without it, everything wins), never shown.
+ */
+function plausibleTimes(t: Times): Times {
+  const { hastily, normally, completely } = t;
+  if (normally != null) {
+    return {
+      hastily: hastily != null && hastily <= normally ? hastily : null,
+      normally,
+      completely: completely != null && completely >= normally ? completely : null,
+    };
+  }
+  return { hastily: hastily != null && completely != null && hastily > completely ? null : hastily, normally, completely };
+}
+
 /** The usual length of a game in minutes (normal, else rushed, else everything); null = unknown. */
 export function mainLength(game: Pick<LibraryGame, "timeToBeat">): number | null {
-  const t = game.timeToBeat;
-  return t ? (t.normally ?? t.hastily ?? t.completely ?? null) : null;
+  if (!game.timeToBeat) return null;
+  const t = plausibleTimes(game.timeToBeat);
+  return t.normally ?? t.hastily ?? t.completely ?? null;
 }
 
 /** «Hauptstory ca. 12 Std., du: 8 Std.»: null if IGDB knows no length. */
 export function timeToBeatSummary(game: Pick<LibraryGame, "timeToBeat" | "totalMinutes">): TimeToBeatSummary | null {
-  const t = game.timeToBeat;
   const main = mainLength(game);
-  if (!t || main === null) return null;
+  if (!game.timeToBeat || main === null) return null;
+  const t = plausibleTimes(game.timeToBeat);
   const steps = (["hastily", "normally", "completely"] as const)
     .filter((kind) => t[kind] != null)
     .map((kind) => ({ kind, minutes: t[kind]! }));
