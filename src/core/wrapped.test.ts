@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildSampleBatches } from "../testing/sample-library";
 import { buildChronicle } from "./chronicle";
 import { buildLibrary, type AchievementRow, type GameDay, type Library, type RawData } from "./library";
-import { availableYears, bestDay, buildWrapped, finishedAndRated, longestStreak, yearRange } from "./wrapped";
+import { availableMonths, availableYears, bestDay, buildMonthRecap, buildWrapped, finishedAndRated, longestStreak, monthRange, previousMonthKey, yearRange } from "./wrapped";
 
 const day = (date: string, minutes: number, gameId = "g1", estimated = false): GameDay => ({
   platformGameId: `e-${gameId}`,
@@ -459,5 +459,35 @@ describe("finishedAndRated", () => {
   it("is empty without ratings, so the review shows no extra cards", () => {
     const plain = buildLibrary(raw);
     expect(finishedAndRated(plain, year)).toEqual({ finished: [], topRated: [] });
+  });
+});
+
+describe("month recap", () => {
+  it("knows the ranges and the months with playtime", () => {
+    expect(monthRange("2026-02", "2026-12-14")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
+    expect(monthRange("2024-02", "2026-12-14").to).toBe("2024-02-29");
+    expect(monthRange("2026-12", "2026-12-14")).toEqual({ from: "2026-12-01", to: "2026-12-14" });
+    expect(previousMonthKey("2026-01")).toBe("2025-12");
+    expect(availableMonths([day("2026-11-03", 10), day("2026-12-01", 5), day("2026-11-20", 0), day("2025-11-02", 3)], "2026-12-14")).toEqual([
+      "2026-12",
+      "2026-11",
+      "2025-11",
+    ]);
+  });
+
+  it("sums one month of the demo data and its diary entries", () => {
+    const now = new Date("2026-11-11T12:00:00Z");
+    const raw = { ...demoRaw(now), journal: [] as NonNullable<RawData["journal"]> };
+    const library = buildLibrary(raw);
+    const game = library.games.find((g) => !g.hidden)!;
+    raw.journal.push({ id: "j1", game_id: game.id, entry_date: "2026-10-05", body: "x" }, { id: "j2", game_id: game.id, entry_date: "2026-09-30", body: "y" });
+    const recap = buildMonthRecap(library, raw, "2026-10", { today: "2026-11-11" });
+    const sum = library.days.filter((d) => d.date.startsWith("2026-10")).reduce((s, d) => s + d.minutes, 0);
+    expect(recap.totalMinutes).toBe(sum);
+    expect(recap.running).toBe(false);
+    expect(recap.journalEntries).toBe(1);
+    expect(recap.top.length).toBeLessThanOrEqual(3);
+    expect(recap.bestDay?.date.startsWith("2026-10") ?? true).toBe(true);
+    expect(buildMonthRecap(library, raw, "2026-11", { today: "2026-11-11" }).running).toBe(true);
   });
 });

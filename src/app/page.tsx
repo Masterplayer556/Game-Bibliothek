@@ -11,6 +11,8 @@ import { formatHours, formatMinutes, PLATFORM_LABEL } from "@/core/labels";
 import { countsAppsInTotal, lifetimeByPlatform, onThisDay, playTrend, previousStretch, rangeEndingToday, topGames, totalInRange, type Range } from "@/core/library";
 import { addDays, dateRange, monthKey, toLocalDate, weekStart } from "@/core/time";
 import { isFinished } from "@/core/my-data";
+import { previousMonthKey } from "@/core/wrapped";
+import { monthName } from "@/components/MonthRecap";
 import type { PlatformId } from "@/core/types";
 
 /** Sunday first, as Date.getUTCDay counts. */
@@ -59,6 +61,9 @@ export default function DashboardPage() {
         const fortnightMax = Math.max(1, ...fortnight.map((d) => d.minutes));
         const topMax = Math.max(1, ...top.map((t) => t.minutes));
         const memories = onThisDay(library.days, today);
+        // In the first week of a month the start page points to the review of the month before.
+        const lastMonth = previousMonthKey(monthKey(today));
+        const recapReady = Number(today.slice(8, 10)) <= 7 && library.days.some((d) => d.minutes > 0 && d.date.startsWith(lastMonth));
 
         if (visible.length === 0) {
           return (
@@ -203,6 +208,12 @@ export default function DashboardPage() {
                   ))}
                 </ul>
               </Card>
+            ) : null}
+
+            {recapReady ? (
+              <Link href={`/rueckblick/?month=${lastMonth}`} className="lift block rounded-tile">
+                <Notice>Dein Monatsrückblick {monthName(lastMonth)} ist da – antippen zum Ansehen.</Notice>
+              </Link>
             ) : null}
 
             {memories.length > 0 ? (

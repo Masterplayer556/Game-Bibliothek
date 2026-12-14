@@ -309,3 +309,90 @@ export function buildWrapped(
     ...finishedAndRated(library, range),
   };
 }
+
+/** «Monatsrückblick»: the numbers of one calendar month, a short version of the year. */
+export interface MonthRecap {
+  /** YYYY-MM */
+  month: string;
+  range: Range;
+  /** The month is still running (its range ends today). */
+  running: boolean;
+  totalMinutes: number;
+  estimated: boolean;
+  playDays: number;
+  /** The month before, when every platform was tracked in it already. */
+  previousMonth: { minutes: number } | null;
+  top: RankedGame[];
+  bestDay: BestDay | null;
+  longestStreak: StreakResult | null;
+  newGames: string[];
+  finished: string[];
+  achievements: WrappedYear["achievements"];
+  /** «Spieltagebuch» entries written for days of the month. */
+  journalEntries: number;
+}
+
+const monthEnd = (month: string): LocalDate => addDays(`${nextMonth(month)}-01`, -1);
+function nextMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+}
+export function previousMonthKey(month: string): string {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+}
+
+export function monthRange(month: string, today: LocalDate): Range {
+  const end = monthEnd(month);
+  return { from: `${month}-01`, to: end < today ? end : today };
+}
+
+/** Months with at least one played day, newest first (the running one too). */
+export function availableMonths(days: readonly GameDay[], today: LocalDate): string[] {
+  return [...new Set(days.filter((d) => d.minutes > 0 && d.date <= today).map((d) => d.date.slice(0, 7)))].sort().reverse();
+}
+
+export function buildMonthRecap(
+  library: Library,
+  raw: Pick<RawData, "achievements" | "daily" | "snapshots" | "journal">,
+  month: string,
+  options: { today: LocalDate },
+): MonthRecap {
+  const range = monthRange(month, options.today);
+  const { days } = library;
+  const total = totalInRange(days, range);
+  const playDays = new Set(days.filter((d) => d.minutes > 0 && d.date >= range.from && d.date <= range.to).map((d) => d.date)).size;
+
+  // Compared only when every platform already had day data for the whole month before.
+  const before = monthRange(previousMonthKey(month), options.today);
+  const since = Object.values(library.dataSince).sort();
+  const previousMonth = since.length > 0 && since.at(-1)! <= before.from ? { minutes: totalInRange(days, before).minutes } : null;
+
+  const started = startedGames(library, raw);
+  const newGames = library.games
+    .filter((g) => !g.hidden)
+    .flatMap((g) => {
+      const start = started.get(g.id);
+      return start && start >= range.from && start <= range.to ? [{ id: g.id, start }] : [];
+    })
+    .sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id))
+    .map((g) => g.id);
+
+  const visible = new Set(library.games.filter((g) => !g.hidden).map((g) => g.id));
+  return {
+    month,
+    range,
+    running: range.to === options.today && range.to < monthEnd(month),
+    totalMinutes: total.minutes,
+    estimated: total.estimated,
+    playDays,
+    previousMonth,
+    top: topGames(days, range, 3),
+    bestDay: bestDay(days, range),
+    longestStreak: longestStreak(days, range),
+    newGames,
+    finished: finishedAndRated(library, range).finished,
+    achievements: achievementsInYear(library, raw.achievements, range),
+    journalEntries: (raw.journal ?? []).filter((j) => visible.has(j.game_id) && j.entry_date >= range.from && j.entry_date <= range.to).length,
+  };
+}
