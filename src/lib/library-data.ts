@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ADAPTER_CATALOG } from "@/core/adapter-catalog";
 import type { RawData, UserDataRow } from "@/core/library";
 import { normalizeTitle } from "@/core/normalize-title";
+import { mergeUserData, USER_DATA_COLUMNS } from "@/core/user-data";
 import type { DeviceKind, GameStatus, LocalDate } from "@/core/types";
 import { fetchAll, persistBatch, recomputeDailyTotals } from "@/data/persist";
 
@@ -159,30 +160,10 @@ async function recomputeDerivedTotals(db: SupabaseClient, gameIds: readonly stri
   await recomputeDailyTotals(db, rows[0]!.user_id, rows.map((r) => r.id));
 }
 
-type UserDataFields = Omit<UserDataRow, "game_id">;
-
-/**
- * My own entries of two games that become one: the target's win, gaps are filled from the source, two
- * different notes are kept both, a favourite stays a favourite. Pure (tested in library-data.test.ts).
- */
-export function mergeUserData(target: UserDataFields | UserDataRow, source: UserDataFields | UserDataRow): UserDataFields {
-  const note =
-    target.note && source.note && target.note.trim() !== source.note.trim()
-      ? `${target.note.trim()}\n\n${source.note.trim()}`
-      : (target.note ?? source.note);
-  return {
-    status: target.status ?? source.status,
-    favorite: target.favorite || source.favorite,
-    note,
-    hide_from_pile: target.hide_from_pile || source.hide_from_pile,
-    hidden: target.hidden && source.hidden,
-    rating: target.rating ?? source.rating,
-    completed_on: target.completed_on ?? source.completed_on,
-  };
-}
+export { mergeUserData } from "@/core/user-data";
 
 async function carryUserData(db: SupabaseClient, targetGameId: string, sourceGameId: string): Promise<void> {
-  const cols = "game_id, status, favorite, note, hide_from_pile, hidden, rating, completed_on";
+  const cols = USER_DATA_COLUMNS;
   const [from, to] = await Promise.all([
     db.from("game_user_data").select(cols).eq("game_id", sourceGameId).maybeSingle(),
     db.from("game_user_data").select(cols).eq("game_id", targetGameId).maybeSingle(),

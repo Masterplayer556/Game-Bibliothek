@@ -3,7 +3,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeTitle } from "../../src/core/normalize-title";
 import type { DeviceKind, PlatformId } from "../../src/core/types";
-import { fetchAll } from "../../src/data/persist";
+import { fetchAll, recomputeDailyTotals } from "../../src/data/persist";
+import { ADAPTER_CATALOG } from "../../src/core/adapter-catalog";
+import { mergeUserData, USER_DATA_COLUMNS } from "../../src/core/user-data";
+import type { UserDataRow } from "../../src/core/library/rows";
 import type { Logger } from "../types";
 import { searchTitle } from "../../src/core/igdb/match";
 import type { GameMetadata, LookupRequest, MetadataProvider } from "./types";
@@ -33,6 +36,7 @@ interface EntryRow {
   platform: PlatformId;
   device_kind: DeviceKind | null;
   game_link_locked: boolean;
+  source: string;
 }
 
 export interface EnrichSummary {
@@ -68,7 +72,7 @@ export async function enrichMetadata(options: {
     db.from("games").select("id, title, igdb_id, igdb_locked, cover_url").eq("user_id", userId).order("id").range(from, to),
   );
   const entries = await fetchAll<EntryRow>((from, to) =>
-    db.from("platform_games").select("id, game_id, platform, device_kind, game_link_locked").eq("user_id", userId).order("id").range(from, to),
+    db.from("platform_games").select("id, game_id, platform, device_kind, game_link_locked, source").eq("user_id", userId).order("id").range(from, to),
   );
   const kindsByGame = new Map<string, Set<DeviceKind>>();
   for (const e of entries) {
@@ -227,6 +231,7 @@ async function mergeByProviderId(
   // A game holding entries linked by hand (split off or merged by the user) never takes in other games.
   const handLinked = (gameId: string) => entries.some((e) => e.game_id === gameId && e.game_link_locked);
   let merged = 0;
+  const touched = new Set<string>();
   for (const group of byId.values()) {
     if (group.length < 2) continue;
     const [target, ...others] = [...group].sort(
@@ -245,18 +250,37 @@ async function mergeByProviderId(
         (e as { game_id: string | null }).game_id = target!.id;
       }
       if (entries.some((e) => e.game_id === other.id)) continue; // entries split off by hand stay
-      // Keep my own notes if only the other game had them.
-      const notes = await db.from("game_user_data").select("game_id").eq("game_id", target!.id).maybeSingle();
-      fail(notes.error);
-      if (!notes.data) {
+      // Keep my own entries: move them over, or fill the target's gaps (same rule as «Hierher holen»).
+      const [mine, theirs] = await Promise.all([
+        db.from("game_user_data").select(USER_DATA_COLUMNS).eq("game_id", target!.id).maybeSingle(),
+        db.from("game_user_data").select(USER_DATA_COLUMNS).eq("game_id", other.id).maybeSingle(),
+      ]);
+      fail(mine.error);
+      fail(theirs.error);
+      if (theirs.data && !mine.data) {
         const moved = await db.from("game_user_data").update({ game_id: target!.id }).eq("game_id", other.id);
         fail(moved.error);
+      } else if (theirs.data && mine.data) {
+        const filled = await db
+          .from("game_user_data")
+          .update(mergeUserData(mine.data as UserDataRow, theirs.data as UserDataRow))
+          .eq("game_id", target!.id);
+        fail(filled.error);
       }
+      touched.add(target!.id);
       const removed = await db.from("games").delete().eq("id", other.id).eq("user_id", userId);
       fail(removed.error);
       merged++;
     }
   }
+  // Totals of entries without their own total (Nintendo import and console) are derived per game
+  // (rule 5: an import day counts only if the console has no row that day). After a merge the game has
+  // other entries, so the stored totals are recomputed – otherwise the time showed up twice.
+  const derived = ADAPTER_CATALOG.filter((a) => !a.capabilities.totalPlaytime).map((a) => a.id as string);
+  const recompute = entries
+    .filter((e) => e.game_id && touched.has(e.game_id) && derived.includes(e.source))
+    .map((e) => e.id);
+  if (recompute.length > 0) await recomputeDailyTotals(db, userId, recompute);
   return merged;
 }
 
