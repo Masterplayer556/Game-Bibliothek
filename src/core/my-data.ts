@@ -1,5 +1,5 @@
 // Rules for «Meine Angaben» of a game: status, rating and the day it was finished.
-import type { GameStatus, LocalDate } from "./types";
+import type { GameStatus } from "./types";
 
 export const RATING_MAX = 10;
 

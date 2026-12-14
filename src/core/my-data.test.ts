@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatRating, isFinished, nextRating, statusChange, validRating } from "./my-data";
+import { formatRating, nextRating, statusChange, validRating } from "./my-data";
 
 describe("rating", () => {
   it("accepts whole numbers from 1 to 10 only", () => {
