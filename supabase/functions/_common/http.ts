@@ -53,7 +53,9 @@ export async function authorize(request: Request): Promise<Caller | Response> {
   // An address nobody has confirmed proves nothing about who is calling.
   if (error || !user?.email || !user.email_confirmed_at) return reply(401, { error: "Nicht angemeldet." });
 
-  const allowed = await admin.rpc("is_allowed_email", { candidate: user.email });
+  // The account must be on the allow list (migration 0010) – an address alone proves nothing, because the
+  // shared project confirms addresses automatically.
+  const allowed = await admin.rpc("is_allowed_user_id", { candidate: user.id });
   if (allowed.error || allowed.data !== true) return reply(403, { error: "Kein Zugriff." });
   return { admin, userId: user.id, encryptionKey };
 }

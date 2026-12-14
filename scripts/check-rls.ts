@@ -74,6 +74,17 @@ async function main(): Promise<void> {
     console.log("ok      is_allowed_email()      denied without login");
   }
 
+  // Same for the account-based helpers (migration 0010)
+  for (const [fn, args] of [["allowed_user_ids", {}], ["is_allowed_user_id", { candidate: "00000000-0000-0000-0000-000000000000" }]] as const) {
+    const probe = await anon.rpc(fn, args);
+    if (!probe.error) {
+      problems++;
+      console.log(`PROBLEM ${fn}() can be called without login`);
+    } else {
+      console.log(`ok      ${(fn + "()").padEnd(24)}denied without login`);
+    }
+  }
+
   // Edge Functions check the login themselves: without one they must answer 401.
   for (const name of FUNCTIONS) {
     let status: number;

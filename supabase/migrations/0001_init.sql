@@ -11,8 +11,9 @@
 --   3. row level security: every table is locked, nothing is readable without login
 --   4. grants
 --
--- AFTER running this file, add your login e-mail (not stored in the repository):
---   insert into game_bibliothek_private.allowed_emails (email) values ('you@example.com');
+-- AFTER running this file (and 0010), add your account (not stored in the repository):
+--   insert into game_bibliothek_private.allowed_emails (email, user_id)
+--   select email, id from auth.users where lower(email) = lower('you@example.com');
 
 -- ---------------------------------------------------------------------------
 -- 1. Private schema

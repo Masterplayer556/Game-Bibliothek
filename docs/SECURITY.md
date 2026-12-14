@@ -6,10 +6,10 @@ Wie die App geschützt ist, was am 14.11.2026 geprüft wurde und welche Punkte b
 
 | Was | Schutz |
 |---|---|
-| Spieldaten | Login plus Row Level Security auf jeder Tabelle: nur eigene Zeilen, nur für die erlaubte E-Mail. Ohne Login ist nichts lesbar oder schreibbar. |
+| Spieldaten | Login plus Row Level Security auf jeder Tabelle: nur eigene Zeilen, nur für das erlaubte Konto (Freischaltliste mit Konto-ID, seit Migration 0010). Ohne Login ist nichts lesbar oder schreibbar. |
 | Plattform-Tokens (PlayStation, Nintendo) | Verschlüsselt mit AES-256-GCM. Der Schlüssel liegt nur in den GitHub- und Edge-Function-Secrets, nicht in der Datenbank. Die Tabelle hat keine Regel: Der Browser kann sie auch mit Login nicht lesen. |
 | Schlüssel (Steam, IGDB, Supabase, GitHub-Token) | Nur als GitHub-Secrets. Nichts davon steht im Repo oder im Browser-Code. |
-| Edge Functions | Prüfen das Login-Token selbst, verlangen eine bestätigte, erlaubte E-Mail und geben in Fehlermeldungen nie Token-Inhalte zurück. |
+| Edge Functions | Prüfen das Login-Token selbst, verlangen ein Konto auf der Freischaltliste und geben in Fehlermeldungen nie Token-Inhalte zurück. |
 | Öffentliche Logs (GitHub Actions) | Enthalten nur Zahlen und Zustände, keine Titel, IDs oder Tokens. |
 | Workflows | Aktionen sind auf feste Versionen (Commit) festgelegt. Der Sync darf das Repo nur lesen. |
 
@@ -35,7 +35,7 @@ Behoben (Härtung):
 2. **Workflows:** Das Auschecken liess den Workflow-Token im Arbeitsordner liegen, im Sync sogar mit dem Recht, Workflows zu ändern. Der Token wird nicht mehr abgelegt; das Recht hat nur noch ein eigener kleiner Job, der keinen Projekt-Code ausführt.
 3. **Workflows:** Der Supabase-Zugangstoken ist nur noch in den Schritten sichtbar, die ihn brauchen.
 4. **IGDB:** Das Twitch-Secret stand in der Adresse der Anfrage. Jetzt im Inhalt der Anfrage, damit es in keinem Server-Log landet.
-5. **Edge Functions:** Eine unbestätigte E-Mail gilt nicht mehr als Anmeldung. `trigger-sync` hinterlässt keinen hängenden Lauf mehr, wenn GitHub nicht erreichbar ist.
+5. **Edge Functions:** Eine unbestätigte E-Mail gilt nicht mehr als Anmeldung. *(Seit Migration 0010 zählt ohnehin das Konto: Das geteilte Projekt bestätigt E-Mails automatisch, eine Adresse allein beweist also nichts.)* `trigger-sync` hinterlässt keinen hängenden Lauf mehr, wenn GitHub nicht erreichbar ist.
 6. **Sync:** Eingaben des Workflows (Quelle, Lauf-ID) werden auf ihre Form geprüft, bevor sie verwendet oder ins Log geschrieben werden. Fehlertexte von IGDB werden wie bei den Plattformen von Secrets befreit.
 7. **App:** Cover-Server (Steam, Sony, Nintendo, IGDB) erfahren nicht mehr, von welcher Seite ein Bild geladen wird. Der gespeicherte Nintendo-Login-Link wird nur verwendet, wenn er wirklich zu Nintendo zeigt.
 8. **Texte:** Die App behauptete, die NPSSO werde nach dem ersten Sync gelöscht. Sie bleibt verschlüsselt gespeichert (seit Phase 6 nötig); der Text stimmt jetzt.
@@ -60,3 +60,15 @@ Behoben (Härtung):
 | `DISPATCH_TOKEN`, `SUPABASE_ACCESS_TOKEN` | Bei GitHub bzw. Supabase widerrufen, neu anlegen, Secret ersetzen. |
 | `STEAM_API_KEY`, IGDB-Secret | Beim Anbieter neu erzeugen, Secret ersetzen (IGDB: danach «Edge Functions deployen»). |
 | NPSSO / Nintendo-Anmeldung | Beim Anbieter abmelden bzw. Passwort ändern, in der App neu anmelden. |
+
+## Freischaltliste mit Konto (Migration 0010, 14.12.2026)
+
+Das geteilte Supabase-Projekt bestätigt E-Mail-Adressen automatisch, und jeder kann sich dort registrieren. Solange die Freischaltliste nur die E-Mail verglich, hätte ein Fremder eine Adresse übernehmen können, die auf der Liste steht, deren Konto es aber (noch) nicht gibt. Jetzt nennt jeder Eintrag das Konto (`user_id`); ein Eintrag ohne Konto erlaubt niemanden. Neues Konto freischalten (das Konto muss schon existieren):
+
+```sql
+insert into game_bibliothek_private.allowed_emails (email, user_id)
+select email, id from auth.users where lower(email) = lower('du@example.com');
+```
+
+Der Sync nimmt den Nutzer aus dieser Liste (`allowed_user_ids()`), nicht mehr aus allen Konten des Projekts – fremde Registrierungen halten ihn nicht mehr an.
+

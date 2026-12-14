@@ -47,7 +47,9 @@ beforeAll(async () => {
     STRANGER,
     stranger.email,
   ]);
-  await db.exec("insert into game_bibliothek_private.allowed_emails (email) values ('owner@example.com')");
+  await db.exec(
+    `insert into game_bibliothek_private.allowed_emails (email, user_id) values ('owner@example.com', '${OWNER}')`,
+  );
 
   // Seed one row per table as the table owner (bypasses RLS like the secret key does).
   await db.exec(`
@@ -209,13 +211,13 @@ describe("row level security", () => {
     }
   });
 
-  it("shows nothing to a user with the right id but an e-mail that is not allowed", async () => {
+  it("counts the account, not the e-mail in the token (0010): the owner keeps access after changing it", async () => {
     const count = await as(
       "authenticated",
       { id: OWNER, email: "someone-else@example.com" },
       async () => (await db.query("select * from game_bibliothek.games")).rows.length,
     );
-    expect(count).toBe(0);
+    expect(count).toBe(1);
   });
 
   it("keeps platform_credentials unreadable and unwritable, even for the owner", async () => {
@@ -304,6 +306,39 @@ describe("row level security", () => {
         as(role, role === "anon" ? null : owner, () =>
           db.query("select game_bibliothek.is_allowed_email('owner@example.com')"),
         ),
+      ).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it("binds the allow list to the account, not only to the e-mail (0010)", async () => {
+    // A second account that registered the allowed address gets nothing: the entry names the owner's account
+    const impostor = { id: "33333333-3333-3333-3333-333333333333", email: "owner@example.com" };
+    await db.query("insert into auth.users (id, email) values ($1, $2) on conflict do nothing", [impostor.id, "owner@example.com"]);
+    const rows = await as("authenticated", impostor, () => db.query("select 1 from game_bibliothek.games"));
+    expect(rows.rows).toHaveLength(0);
+    // An entry without an account allows nobody
+    await db.exec("insert into game_bibliothek_private.allowed_emails (email) values ('later@example.com')");
+    const later = await as("authenticated", { id: STRANGER, email: "later@example.com" }, () =>
+      db.query("select 1 from game_bibliothek.games"),
+    );
+    expect(later.rows).toHaveLength(0);
+    await db.exec("delete from game_bibliothek_private.allowed_emails where email = 'later@example.com'");
+  });
+
+  it("lets only the service role list the allowed accounts", async () => {
+    await db.exec("begin");
+    try {
+      await db.exec("set local role service_role");
+      const ids = await db.query<{ id: string }>("select game_bibliothek.allowed_user_ids() as id");
+      expect(ids.rows.map((r) => r.id)).toEqual([OWNER]);
+      const ok = await db.query<{ ok: boolean }>("select game_bibliothek.is_allowed_user_id($1) as ok", [OWNER]);
+      expect(ok.rows[0]!.ok).toBe(true);
+    } finally {
+      await db.exec("rollback");
+    }
+    for (const role of ["anon", "authenticated"] as const) {
+      await expect(
+        as(role, role === "anon" ? null : owner, () => db.query("select game_bibliothek.allowed_user_ids()")),
       ).rejects.toThrow(/permission denied/);
     }
   });
