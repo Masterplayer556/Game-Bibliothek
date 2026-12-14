@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import type { IgdbGame } from "@/core/igdb/client";
 import { searchIgdb } from "@/lib/igdb";
 import { getSupabase } from "@/lib/supabase";
@@ -24,8 +24,8 @@ export function IgdbPicker({
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function search(event?: FormEvent) {
-    event?.preventDefault();
+  async function search() {
+    if (searching || query.trim().length < 2) return;
     setSearching(true);
     setError(null);
     try {
@@ -38,18 +38,25 @@ export function IgdbPicker({
 
   return (
     <div className="flex flex-col gap-2">
-      <form onSubmit={search} className="flex gap-2">
+      {/* No <form>: the picker sits inside other forms («Hinzufügen»), and a nested form submitted the outer
+          one – the page reloaded and the search never ran. Enter searches all the same. */}
+      <div className="flex gap-2">
         <input
           type="search"
           className={`${fieldClass} min-w-0 flex-1`}
           aria-label="Auf IGDB suchen"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            void search();
+          }}
         />
-        <Button type="submit" disabled={searching || query.trim().length < 2}>
+        <Button type="button" disabled={searching || query.trim().length < 2} onClick={() => void search()}>
           {searching ? "Suche …" : "Suchen"}
         </Button>
-      </form>
+      </div>
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {results && results.length === 0 ? <Notice>Nichts gefunden. Anderer Suchbegriff, z. B. der englische Titel?</Notice> : null}
       {results && results.length > 0 ? (
@@ -68,7 +75,7 @@ export function IgdbPicker({
                   {[r.releaseYear, r.genres.slice(0, 3).join(", ")].filter(Boolean).join(" · ") || "ohne Details"}
                 </span>
               </span>
-              <Button disabled={busy} onClick={() => onPick(r)}>
+              <Button type="button" disabled={busy} onClick={() => onPick(r)}>
                 {pickLabel}
               </Button>
             </li>

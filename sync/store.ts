@@ -32,13 +32,28 @@ export function createServiceClient(env: Readonly<Record<string, string | undefi
 const USERS_PER_PAGE = 1000;
 
 /**
- * The single user all data belongs to. Anonymous accounts do not count: another app in the same
- * Supabase project may sign in guests that way, and none of them can own data here.
+ * The single user all data belongs to: the account on the allow list (allowed_user_ids, migration 0010).
+ * The Supabase project is shared with other apps, so anyone may register there – counting the project's
+ * users broke the sync as soon as a stranger signed up. ALLOWED_EMAIL still picks one if the list has
+ * several accounts. Without the function (migration not run yet) the user list is used as before;
+ * anonymous accounts do not count there.
  */
 export async function resolveUserId(
-  db: Pick<SupabaseClient, "auth">,
+  db: Pick<SupabaseClient, "auth" | "rpc">,
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<string> {
+  const listed = await db.rpc("allowed_user_ids");
+  if (!listed.error && Array.isArray(listed.data)) {
+    const ids = (listed.data as unknown[]).map((r) => (typeof r === "string" ? r : String(Object.values(r as object)[0])));
+    if (ids.length === 1) return ids[0]!;
+    if (ids.length === 0) throw new Error("No account is on the allow list. Add yours (see docs/SECURITY.md).");
+    // Several accounts on the list: ALLOWED_EMAIL decides (below, among those)
+    return pickByEmail(await realUsers(db), env, new Set(ids));
+  }
+  return pickByEmail(await realUsers(db), env);
+}
+
+async function realUsers(db: Pick<SupabaseClient, "auth">) {
   // Guests pile up over time: read every page, not only the first.
   const users = [];
   for (let page = 1; ; page++) {
@@ -47,6 +62,15 @@ export async function resolveUserId(
     users.push(...data.users.filter((u) => !u.is_anonymous));
     if (data.users.length < USERS_PER_PAGE) break;
   }
+  return users;
+}
+
+function pickByEmail(
+  all: { id: string; email?: string }[],
+  env: Readonly<Record<string, string | undefined>>,
+  only?: Set<string>,
+): string {
+  const users = only ? all.filter((u) => only.has(u.id)) : all;
   const wanted = env.ALLOWED_EMAIL?.trim().toLowerCase();
   if (wanted) {
     const user = users.find((u) => u.email?.toLowerCase() === wanted);
@@ -129,6 +153,8 @@ export class SupabaseSyncStore implements SyncStore {
         if (error) throw new Error(`Could not delete credential: ${error.message}`);
         continue;
       }
+      // Never overwrite a stored login with nothing (an empty value would count as «not configured»)
+      if (typeof update.value !== "string" || update.value === "") continue;
       const { error } = await this.db.from("platform_credentials").upsert(
         {
           user_id: this.userId,

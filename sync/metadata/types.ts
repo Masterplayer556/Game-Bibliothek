@@ -25,7 +25,10 @@ export interface MetadataProvider {
   requiredEnv: string[];
   isConfigured(env: Readonly<Record<string, string | undefined>>): boolean;
   testConnection(env: Readonly<Record<string, string | undefined>>, fetchFn: typeof fetch): Promise<{ ok: boolean; message: string }>;
-  /** Best match per request key (null = nothing convincing). */
+  /**
+   * Best match per request key (null = nothing convincing). If the provider stops part-way, it throws a
+   * PartialLookupError with the answers it has; those are kept.
+   */
   findMany(
     env: Readonly<Record<string, string | undefined>>,
     fetchFn: typeof fetch,
@@ -38,3 +41,15 @@ export interface MetadataProvider {
     providerGameIds: readonly number[],
   ): Promise<Map<number, TimeToBeat>>;
 }
+
+/** findMany stopped part-way (e.g. the provider throttled): `partial` holds the answers that came. */
+export class PartialLookupError extends Error {
+  constructor(
+    message: string,
+    readonly partial: Map<string, GameMetadata | null>,
+  ) {
+    super(message);
+    this.name = "PartialLookupError";
+  }
+}
+

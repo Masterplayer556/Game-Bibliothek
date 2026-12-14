@@ -135,6 +135,21 @@ describe("finished games", () => {
   });
 });
 
+describe("journal", () => {
+  it("shows diary entries on their day, not those of apps", () => {
+    const withJournal = {
+      ...data,
+      userData: [{ game_id: "g-app", status: null, favorite: false, note: null, hide_from_pile: false, hidden: true, rating: null, completed_on: null }],
+      journal: [
+        { id: "j1", game_id: "g-a", entry_date: "2025-04-01", body: "Erster Boss" },
+        { id: "j2", game_id: "g-app", entry_date: "2025-04-02", body: "nur ein Video" },
+      ],
+    };
+    const journal = buildChronicle(buildLibrary(withJournal), withJournal, { isRare: () => false }).filter((e) => e.kind === "journal");
+    expect(journal.map((e) => [e.gameId, e.date, e.text])).toEqual([["g-a", "2025-04-01", "Erster Boss"]]);
+  });
+});
+
 describe("chronicleYears", () => {
   it("sums each year's played days, newest first", () => {
     const years = chronicleYears(library);

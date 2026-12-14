@@ -2,12 +2,14 @@
 // the library as a table (CSV) for a spreadsheet. Pure functions; reading is in src/lib/backup.ts.
 import { PLATFORM_LABEL, STATUS_LABEL } from "./labels";
 import type { LibraryGame } from "./library";
+import { ACQUIRED_LABEL } from "./price";
 import { toLocalDate } from "./time";
 
 /** The tables of the backup, in the order they are written. Credentials are never readable. */
 export const BACKUP_TABLES = [
   "games",
   "game_user_data",
+  "game_journal",
   "platform_games",
   "devices",
   "daily_playtime",
@@ -64,6 +66,8 @@ export function libraryCsv(games: readonly LibraryGame[]): string {
     "Favorit",
     "Bewertung",
     "Durchgespielt am",
+    "Preis (CHF)",
+    "Erhalten",
     "Erfolge",
     "Erfolge gesamt",
     "Genres",
@@ -80,6 +84,8 @@ export function libraryCsv(games: readonly LibraryGame[]): string {
     g.favorite ? "ja" : "",
     g.rating ?? "",
     g.completedOn ?? "",
+    g.priceChf ?? "",
+    g.acquiredVia ? ACQUIRED_LABEL[g.acquiredVia] : "",
     g.achievements?.unlocked ?? "",
     g.achievements?.total ?? "",
     g.genres.join(", "),

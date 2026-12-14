@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AdapterInfo } from "../src/core/adapter-catalog";
 import { emptyBatch, type SyncBatch } from "../src/core/types";
 import { overallStatus, redact, runAdapters } from "./runner";
@@ -54,8 +54,10 @@ class FakeStore implements SyncStore {
   async getConnectionDetails(adapterId: string) {
     return this.details[adapterId] ?? {};
   }
-  async saveBatch(batch: SyncBatch) {
+  savedAt: Date[] = [];
+  async saveBatch(batch: SyncBatch, now?: Date) {
     this.order.push("batch");
+    if (now) this.savedAt.push(now);
     if (this.failOnSave) throw new Error("database down");
     this.saved.push(batch);
     return { devices: 0, games: batch.games.length, newGames: 0, snapshots: 0, dailyRows: 0, achievements: 0 };
@@ -69,6 +71,25 @@ const run = (store: FakeStore, adapters: PlatformAdapter[], over: Partial<Parame
   runAdapters({ adapters, store, mode: "sync", env: {}, log: silent, now: new Date("2026-11-10T12:00:00Z"), ...over });
 
 describe("runAdapters", () => {
+  it("dates each source's play time by its own fetch, not the run start", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-11-10T23:50:00Z"));
+      const store = new FakeStore();
+      const slow = fakeAdapter("psn", {
+        sync: async () => {
+          vi.setSystemTime(new Date("2026-11-11T00:05:00Z"));
+          return { batch: emptyBatch("psn", "psn") };
+        },
+      });
+      await runAdapters({ adapters: [slow, fakeAdapter("steam")], store, mode: "sync", env: {}, log: silent });
+      expect(store.savedAt.map((d) => d.toISOString())).toEqual(["2026-11-11T00:05:00.000Z", "2026-11-11T00:05:00.000Z"]);
+      expect(store.connections.get("steam")!.lastSyncAt).toBe("2026-11-11T00:05:00.000Z");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps the stored details on a connection test and when a setting is missing", async () => {
     const store = new FakeStore();
     store.details.psn = { trophyLanguageDone: ["CUSA1"], played: 3, missingEnv: ["OLD"] };

@@ -38,6 +38,9 @@ export interface DeviceRow {
 }
 
 export interface DailyPlaytimeRow {
+  /** Row id and last change: only used to read changes again («nur Änderungen laden»). */
+  id?: number;
+  updated_at?: string;
   platform_game_id: string;
   device_id: string;
   play_date: LocalDate;
@@ -54,6 +57,9 @@ export interface SnapshotRow {
 }
 
 export interface AchievementRow {
+  /** Row id and last change: only used to read changes again («nur Änderungen laden»). */
+  id?: number;
+  updated_at?: string;
   platform_game_id: string;
   external_id: string;
   name: string;
@@ -62,6 +68,8 @@ export interface AchievementRow {
   unlocked_at: string | null;
   rarity_percent: number | null;
   tier: string | null;
+  /** Hidden («secret») trophy or achievement: its name and text are spoilers until it is unlocked */
+  hidden?: boolean | null;
 }
 
 export interface UserDataRow {
@@ -75,7 +83,14 @@ export interface UserDataRow {
   rating: number | null;
   /** «Durchgespielt am». */
   completed_on: LocalDate | null;
+  /** Price paid in CHF; null = not entered. (Missing in copies cached before it existed.) */
+  price_chf?: number | null;
+  /** How I got the game; null = not entered. */
+  acquired_via?: AcquiredVia | null;
 }
+
+export const ACQUIRED_VIA = ["bought", "gift", "subscription", "free"] as const;
+export type AcquiredVia = (typeof ACQUIRED_VIA)[number];
 
 export interface ConnectionRow {
   adapter_id: string;
@@ -91,6 +106,14 @@ export interface ConnectionRow {
   details: Record<string, unknown> | null;
 }
 
+/** One «Spieltagebuch» entry. */
+export interface JournalRow {
+  id: string;
+  game_id: string;
+  entry_date: LocalDate;
+  body: string;
+}
+
 export interface RawData {
   games: GameRow[];
   platformGames: PlatformGameRow[];
@@ -101,4 +124,6 @@ export interface RawData {
   userData: UserDataRow[];
   connections: ConnectionRow[];
   settings: Record<string, unknown>;
+  /** «Spieltagebuch»; missing in copies cached before it existed. */
+  journal?: JournalRow[];
 }

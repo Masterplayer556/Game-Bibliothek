@@ -47,7 +47,9 @@ beforeAll(async () => {
     STRANGER,
     stranger.email,
   ]);
-  await db.exec("insert into game_bibliothek_private.allowed_emails (email) values ('owner@example.com')");
+  await db.exec(
+    `insert into game_bibliothek_private.allowed_emails (email, user_id) values ('owner@example.com', '${OWNER}')`,
+  );
 
   // Seed one row per table as the table owner (bypasses RLS like the secret key does).
   await db.exec(`
@@ -92,6 +94,29 @@ describe("migrations", () => {
   });
 });
 
+describe("game journal (0012)", () => {
+  it("lets the owner write entries, never empty, and keeps them from anyone else", async () => {
+    const written = await as("authenticated", owner, async () =>
+      (await db.query<{ body: string }>(
+        "insert into game_bibliothek.game_journal (game_id, entry_date, body) values ('aaaaaaaa-0000-0000-0000-000000000001', '2026-12-14', 'Endboss geschafft') returning body",
+      )).rows,
+    );
+    expect(written).toEqual([{ body: "Endboss geschafft" }]);
+    await expect(
+      as("authenticated", owner, () =>
+        db.query("insert into game_bibliothek.game_journal (game_id, entry_date, body) values ('aaaaaaaa-0000-0000-0000-000000000001', '2026-12-14', '   ')"),
+      ),
+    ).rejects.toThrow(/check constraint/);
+    const seen = await as("authenticated", stranger, async () => (await db.query("select 1 from game_bibliothek.game_journal")).rows.length);
+    expect(seen).toBe(0);
+    await expect(
+      as("authenticated", stranger, () =>
+        db.query("insert into game_bibliothek.game_journal (game_id, entry_date, body) values ('aaaaaaaa-0000-0000-0000-000000000001', '2026-12-14', 'fremd')"),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+});
+
 describe("rating and «Durchgespielt am»", () => {
   it("lets the owner save them, a rating only from 1 to 10", async () => {
     const saved = await as("authenticated", owner, async () =>
@@ -107,6 +132,21 @@ describe("rating and «Durchgespielt am»", () => {
       (await db.query<{ rating: number }>("update game_bibliothek.game_user_data set rating = 10 returning rating")).rows,
     );
     expect(ten).toEqual([{ rating: 10 }]);
+  });
+
+  it("stores a price and how the game was got (0011), nothing negative or made up", async () => {
+    const saved = await as("authenticated", owner, async () =>
+      (await db.query<{ price_chf: string; acquired_via: string }>(
+        "update game_bibliothek.game_user_data set price_chf = 59.90, acquired_via = 'bought' returning price_chf::text, acquired_via",
+      )).rows,
+    );
+    expect(saved).toEqual([{ price_chf: "59.90", acquired_via: "bought" }]);
+    await expect(as("authenticated", owner, () => db.query("update game_bibliothek.game_user_data set price_chf = -1"))).rejects.toThrow(
+      /check constraint/,
+    );
+    await expect(
+      as("authenticated", owner, () => db.query("update game_bibliothek.game_user_data set acquired_via = 'stolen'")),
+    ).rejects.toThrow(/check constraint/);
   });
 
   it("knows the status «Post-Game», but no made-up status", async () => {
@@ -209,13 +249,13 @@ describe("row level security", () => {
     }
   });
 
-  it("shows nothing to a user with the right id but an e-mail that is not allowed", async () => {
+  it("counts the account, not the e-mail in the token (0010): the owner keeps access after changing it", async () => {
     const count = await as(
       "authenticated",
       { id: OWNER, email: "someone-else@example.com" },
       async () => (await db.query("select * from game_bibliothek.games")).rows.length,
     );
-    expect(count).toBe(0);
+    expect(count).toBe(1);
   });
 
   it("keeps platform_credentials unreadable and unwritable, even for the owner", async () => {
@@ -304,6 +344,39 @@ describe("row level security", () => {
         as(role, role === "anon" ? null : owner, () =>
           db.query("select game_bibliothek.is_allowed_email('owner@example.com')"),
         ),
+      ).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it("binds the allow list to the account, not only to the e-mail (0010)", async () => {
+    // A second account that registered the allowed address gets nothing: the entry names the owner's account
+    const impostor = { id: "33333333-3333-3333-3333-333333333333", email: "owner@example.com" };
+    await db.query("insert into auth.users (id, email) values ($1, $2) on conflict do nothing", [impostor.id, "owner@example.com"]);
+    const rows = await as("authenticated", impostor, () => db.query("select 1 from game_bibliothek.games"));
+    expect(rows.rows).toHaveLength(0);
+    // An entry without an account allows nobody
+    await db.exec("insert into game_bibliothek_private.allowed_emails (email) values ('later@example.com')");
+    const later = await as("authenticated", { id: STRANGER, email: "later@example.com" }, () =>
+      db.query("select 1 from game_bibliothek.games"),
+    );
+    expect(later.rows).toHaveLength(0);
+    await db.exec("delete from game_bibliothek_private.allowed_emails where email = 'later@example.com'");
+  });
+
+  it("lets only the service role list the allowed accounts", async () => {
+    await db.exec("begin");
+    try {
+      await db.exec("set local role service_role");
+      const ids = await db.query<{ id: string }>("select game_bibliothek.allowed_user_ids() as id");
+      expect(ids.rows.map((r) => r.id)).toEqual([OWNER]);
+      const ok = await db.query<{ ok: boolean }>("select game_bibliothek.is_allowed_user_id($1) as ok", [OWNER]);
+      expect(ok.rows[0]!.ok).toBe(true);
+    } finally {
+      await db.exec("rollback");
+    }
+    for (const role of ["anon", "authenticated"] as const) {
+      await expect(
+        as(role, role === "anon" ? null : owner, () => db.query("select game_bibliothek.allowed_user_ids()")),
       ).rejects.toThrow(/permission denied/);
     }
   });

@@ -32,7 +32,6 @@ export function redact(message: string, secrets: readonly (string | undefined)[]
 
 export async function runAdapters(options: RunOptions): Promise<AdapterRunResult[]> {
   const { adapters, store, mode, only, env, log } = options;
-  const now = options.now ?? new Date();
   const results: AdapterRunResult[] = [];
 
   const selected = only ? adapters.filter((a) => a.id === only) : adapters;
@@ -41,6 +40,9 @@ export async function runAdapters(options: RunOptions): Promise<AdapterRunResult
   }
 
   for (const adapter of selected) {
+    // Each source gets its own time: a source that runs after a slow one must not date its
+    // play time back to the start of the whole run.
+    const now = options.now ?? new Date();
     const nowIso = now.toISOString();
     let secrets: (string | undefined)[] = adapter.requiredEnv.map((name) => env[name]);
     try {
@@ -110,7 +112,8 @@ export async function runAdapters(options: RunOptions): Promise<AdapterRunResult
       if (result.credentialUpdates?.length) {
         await store.saveCredentials(adapter.id, result.credentialUpdates);
       }
-      const summary = await store.saveBatch(result.batch, now);
+      // The snapshot holds the play time as the source reported it, i.e. at the end of its fetch.
+      const summary = await store.saveBatch(result.batch, options.now ?? new Date());
       await store.setConnection(adapter, {
         status: "ok",
         configured: true,

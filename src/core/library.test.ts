@@ -399,6 +399,11 @@ describe("time to beat", () => {
     expect(timeToBeatSummary(mc)).toMatchObject({ mainMinutes: 6000, progress: 1150 / 6000 });
     expect(timeToBeatSummary({ timeToBeat: { hastily: 10, normally: null, completely: null, count: 1 }, totalMinutes: 50 })?.progress).toBe(1);
     expect(timeToBeatSummary(withTimes().byId.get("g-peg")!)).toBeNull();
+    // an old row with 0 minutes (answer under 30 s) is no length at all
+    expect(timeToBeatSummary({ timeToBeat: { hastily: 0, normally: null, completely: null, count: 1 }, totalMinutes: 50 })).toBeNull();
+    expect(timeToBeatSummary({ timeToBeat: { hastily: 0, normally: 600, completely: null, count: 1 }, totalMinutes: 60 })?.steps).toEqual([
+      { kind: "normally", minutes: 600 },
+    ]);
   });
 
   it("leaves out values that contradict the order rushed ≤ normal ≤ everything", () => {

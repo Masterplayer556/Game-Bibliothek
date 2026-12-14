@@ -13,6 +13,8 @@ import { useSyncRun, type SyncRunState } from "./sync-run";
 
 /** Coming back to the app (other tab, phone unlocked) reloads the data if it is older than this. */
 const RELOAD_ON_RETURN_AFTER_MS = 60_000;
+/** How long the start waits for the copy kept in the browser before it reads everything. */
+const CACHE_WAIT_MS = 1500;
 
 interface LibraryContextValue {
   session: Session;
@@ -42,6 +44,8 @@ export function LibraryProvider({ session, children }: { session: Session; child
   const userId = session.user.id;
 
   const loadedAt = useRef(0);
+  /** Set from the sync hook below (it needs `reload`, so it comes after it). */
+  const syncFollowing = useRef<() => boolean>(() => false);
   // Answers can arrive out of order (a slow full reload after a quick one): only newer tables
   // are shown. `shownRef` mirrors `raw` so the decision is made outside the state updater.
   const order = useRef(new ReloadOrder());
@@ -60,7 +64,7 @@ export function LibraryProvider({ session, children }: { session: Session; child
         if (parts) {
           show(ticket, await loadRawParts(getSupabase(), parts));
         } else {
-          show(ticket, await loadRawData(getSupabase()));
+          show(ticket, await loadRawData(getSupabase(), shownRef.current));
           loadedAt.current = Date.now();
           setCachedAt(null);
         }
@@ -78,12 +82,18 @@ export function LibraryProvider({ session, children }: { session: Session; child
     // is there, and never replaces data from the database.
     const cacheTicket = order.current.begin();
     const ticket = order.current.begin();
-    void readCache(userId).then((cached) => {
-      if (!active || !cached || shownRef.current) return;
-      show(cacheTicket, cached.raw);
-      if (shownRef.current) setCachedAt(cached.savedAt);
+    // The copy kept in the browser is shown first, and the database is asked only for what
+    // changed since (the big tables); reading the copy takes a moment, not a round trip.
+    // A storage that does not answer must not hold up the database: after a moment it is skipped.
+    const cache = Promise.race([readCache(userId), new Promise<null>((resolve) => setTimeout(() => resolve(null), CACHE_WAIT_MS))]);
+    const cachedCopy = cache.then((cached) => {
+      if (active && cached && !shownRef.current) {
+        show(cacheTicket, cached.raw);
+        if (shownRef.current) setCachedAt(cached.savedAt);
+      }
+      return cached?.raw ?? null;
     });
-    loadRawData(getSupabase()).then(
+    cachedCopy.then((known) => loadRawData(getSupabase(), shownRef.current ?? known)).then(
       (data) => {
         if (!active) return;
         show(ticket, data);
@@ -94,9 +104,11 @@ export function LibraryProvider({ session, children }: { session: Session; child
         if (active) setError(errorMessage(e));
       },
     );
-    // A scheduled sync may have run while the app was in the background.
+    // A scheduled sync may have run while the app was in the background. Not while a run is
+    // followed: its check on return reloads everything once it is done (two full loads else).
     const onVisible = () => {
-      if (document.visibilityState === "visible" && Date.now() - loadedAt.current > RELOAD_ON_RETURN_AFTER_MS) void reload();
+      if (document.visibilityState !== "visible" || syncFollowing.current()) return;
+      if (Date.now() - loadedAt.current > RELOAD_ON_RETURN_AFTER_MS) void reload();
     };
     // Back online: read again (the cached copy or an old state is on screen).
     const onOnline = () => void reload();
@@ -141,6 +153,9 @@ export function LibraryProvider({ session, children }: { session: Session; child
   }, [raw, cachedAt, userId]);
 
   const sync = useSyncRun(useCallback(() => void reload(), [reload]));
+  useEffect(() => {
+    syncFollowing.current = sync.isFollowing;
+  }, [sync.isFollowing]);
 
   // A trophy list shared by two versions counts once, and a PlayStation version never played
   // (only downloaded) is left out when another version was played. Done here, on the whole

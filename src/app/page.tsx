@@ -8,9 +8,11 @@ import { PlayCalendar } from "@/components/PlayCalendar";
 import { SyncStatusBar } from "@/components/SyncStatusBar";
 import { Card, Figure, Notice, RankBadge, StatTile, type Trend } from "@/components/ui";
 import { formatHours, formatMinutes, PLATFORM_LABEL } from "@/core/labels";
-import { countsAppsInTotal, lifetimeByPlatform, playTrend, previousStretch, rangeEndingToday, topGames, totalInRange, type Range } from "@/core/library";
+import { countsAppsInTotal, lifetimeByPlatform, onThisDay, playTrend, previousStretch, rangeEndingToday, topGames, totalInRange, type Range } from "@/core/library";
 import { addDays, dateRange, monthKey, toLocalDate, weekStart } from "@/core/time";
 import { isFinished } from "@/core/my-data";
+import { previousMonthKey } from "@/core/wrapped";
+import { monthName } from "@/components/MonthRecap";
 import type { PlatformId } from "@/core/types";
 
 /** Sunday first, as Date.getUTCDay counts. */
@@ -58,6 +60,10 @@ export default function DashboardPage() {
         const fortnight = dateRange(fortnightStart, today).map((date) => ({ date, minutes: featuredMinutes.get(date) ?? 0 }));
         const fortnightMax = Math.max(1, ...fortnight.map((d) => d.minutes));
         const topMax = Math.max(1, ...top.map((t) => t.minutes));
+        const memories = onThisDay(library.days, today);
+        // In the first week of a month the start page points to the review of the month before.
+        const lastMonth = previousMonthKey(monthKey(today));
+        const recapReady = Number(today.slice(8, 10)) <= 7 && library.days.some((d) => d.minutes > 0 && d.date.startsWith(lastMonth));
 
         if (visible.length === 0) {
           return (
@@ -84,7 +90,7 @@ export default function DashboardPage() {
                 <CoverBackdrop game={featured} />
                 <div className="relative flex flex-col gap-4 p-4 sm:p-6">
                   <div className="flex gap-4 sm:gap-6">
-                    <Link href={gameHref(featured.id)} className="group w-28 shrink-0 self-start rounded-control sm:w-40">
+                    <Link href={gameHref(featured.id)} aria-label={featured.title} className="group w-28 shrink-0 self-start rounded-control sm:w-40">
                       <GameCover game={featured} favorite={featured.favorite} className="tilt shadow-[0_18px_30px_-12px_rgb(0_0_0/0.7)]" eager />
                     </Link>
                     <div className="flex min-w-0 flex-1 flex-col gap-2 pt-1">
@@ -92,7 +98,7 @@ export default function DashboardPage() {
                         <span className="h-2 w-2 rounded-full bg-[#3dff9a] shadow-[0_0_10px_#3dff9a] motion-safe:animate-[pulse-dot_1.6s_ease-in-out_infinite]" aria-hidden />
                         Zuletzt gespielt
                       </p>
-                      <h2 className="font-display text-[1.65rem] font-extrabold leading-[1.05] tracking-tight sm:text-4xl">
+                      <h2 className="font-display text-[1.65rem] font-extrabold leading-[1.05] tracking-tight wrap-anywhere sm:text-4xl">
                         <Link href={gameHref(featured.id)} className="rounded-control">
                           {featured.title}
                         </Link>
@@ -108,13 +114,13 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-[1.25rem] border border-white/15 bg-white/10 p-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]">
-                    <dl className="flex flex-wrap gap-x-6 gap-y-3">
+                    <div className="flex flex-wrap gap-x-6 gap-y-3">
                       <Figure label="Spielzeit" value={formatHours(featured.totalMinutes).replace(" Std.", "")} unit="Std." />
                       <Figure label="14 Tage" value={formatHours(fortnight.reduce((s, d) => s + d.minutes, 0)).replace(" Std.", "")} unit="Std." />
                       {featured.achievements ? (
                         <Figure label="Erfolge" value={featured.achievements.unlocked} unit={`/ ${featured.achievements.total}`} />
                       ) : null}
-                    </dl>
+                    </div>
                     <div className="flex flex-col gap-1.5">
                       <div className="flex h-12 items-end gap-[3px]" role="img" aria-label={`Spielzeit von ${featured.title} in den letzten 14 Tagen`}>
                         {fortnight.map((d) => (
@@ -198,6 +204,49 @@ export default function DashboardPage() {
                           {relativeAge(g.lastPlayedAt, now)}
                         </span>
                       </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ) : null}
+
+            {recapReady ? (
+              <Link href={`/rueckblick/?month=${lastMonth}`} className="lift block rounded-tile">
+                <Notice>Dein Monatsrückblick {monthName(lastMonth)} ist da – antippen zum Ansehen.</Notice>
+              </Link>
+            ) : null}
+
+            {memories.length > 0 ? (
+              <Card title="Heute vor …" subtitle="Was du an diesem Tag früher gespielt hast" icon="calendar" tone="chronicle">
+                <ul className="flex flex-col gap-3">
+                  {memories.map((m) => (
+                    <li key={m.date} className="flex flex-col gap-1.5">
+                      <p className="flex items-baseline justify-between gap-3 text-sm">
+                        <span className="font-semibold">
+                          {m.yearsAgo === 1 ? "Vor einem Jahr" : `Vor ${m.yearsAgo} Jahren`}
+                          <span className="font-normal text-muted"> · {formatDay(m.date)}</span>
+                        </span>
+                        <span className="shrink-0 font-semibold tabular-nums text-muted">
+                          {formatMinutes(m.minutes)}
+                          {m.estimated ? "*" : ""}
+                        </span>
+                      </p>
+                      <ul className="flex flex-wrap gap-2">
+                        {m.games.slice(0, 6).map((g) => {
+                          const game = library.byId.get(g.gameId);
+                          if (!game) return null;
+                          return (
+                            <li key={g.gameId} className="w-14">
+                              <Link href={gameHref(game.id)} className="flex flex-col gap-1 rounded-control" title={`${game.title}: ${formatMinutes(g.minutes)}`}>
+                                <GameCover game={game} className="!rounded-md" />
+                                <span className="sr-only">
+                                  {game.title}, {formatMinutes(g.minutes)}
+                                </span>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </li>
                   ))}
                 </ul>

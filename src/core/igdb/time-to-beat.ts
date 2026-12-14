@@ -3,6 +3,7 @@
 //
 // Kept apart from client.ts on purpose: the Edge Function «igdb-search» uses a copy of that
 // file, and this endpoint is only needed by the sync.
+import { MIN_TIME_TO_BEAT_MINUTES } from "../library/game";
 import { IGDB_MIN_INTERVAL_MS, IgdbError, type IgdbSession } from "./client";
 
 const API = "https://api.igdb.com/v4";
@@ -21,8 +22,11 @@ export interface TimeToBeat {
   count: number;
 }
 
-const minutes = (seconds: unknown): number | null =>
-  typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds / 60) : null;
+const minutes = (seconds: unknown): number | null => {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds)) return null;
+  const value = Math.round(seconds / 60);
+  return value >= MIN_TIME_TO_BEAT_MINUTES ? value : null;
+};
 
 /** One row of the endpoint; null if it has no game or no time at all. */
 export function parseTimeToBeat(raw: unknown): { igdbId: number; time: TimeToBeat } | null {

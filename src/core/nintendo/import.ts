@@ -208,9 +208,23 @@ export function parseImportCsv(text: string, today: LocalDate): ImportParseResul
  * time is added up in buildImportBatch.
  */
 function keepLonger(byKey: Map<string, ImportRow>, row: ImportRow): void {
-  const key = `${normalizeTitle(row.listedAs)}|${row.date}|${row.device ?? ""}`;
-  const existing = byKey.get(key);
-  if (!existing || row.minutes > existing.minutes) byKey.set(key, row);
+  const base = `${normalizeTitle(row.listedAs)}|${row.date}|`;
+  // An empty console column is not a console of its own: a line without it and one with it (an older file
+  // without the column and a corrected one) are the same day. Otherwise both were counted and the day had
+  // twice the time.
+  const twins = [...byKey.keys()].filter((k) => k.startsWith(base) && (row.device == null || k === base || k === base + row.device));
+  if (twins.length === 0) {
+    byKey.set(base + (row.device ?? ""), row);
+    return;
+  }
+  for (const k of twins) {
+    const existing = byKey.get(k)!;
+    const longer = row.minutes > existing.minutes ? row : existing;
+    // The line that names the console decides where the day goes
+    const device = existing.device ?? row.device;
+    byKey.delete(k);
+    byKey.set(base + (device ?? ""), { ...longer, device });
+  }
 }
 
 /**

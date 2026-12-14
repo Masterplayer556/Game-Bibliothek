@@ -23,7 +23,16 @@ import {
   StatTile,
   type RareLimit,
 } from "@/components/ui";
-import { achievementPlatforms, achievementSummary, rareUnlocks, recentUnlocks, shownEntries, type AchievementFilter } from "@/core/achievements";
+import {
+  achievementPlatforms,
+  achievementSummary,
+  rareUnlocks,
+  recentUnlocks,
+  shownEntries,
+  TROPHY_TIERS,
+  trophyCabinet,
+  type AchievementFilter,
+} from "@/core/achievements";
 import { ACHIEVEMENT_PLATFORM_LABEL, PLATFORM_LABEL } from "@/core/labels";
 import { errorMessage } from "@/lib/errors";
 import { saveSettings } from "@/lib/library-data";
@@ -50,6 +59,7 @@ export default function AchievementsPage() {
         const shown = shownEntries(rows, active);
         const recent = recentUnlocks(raw.achievements, shown, 8);
         const rareLimit = readRareLimit(raw.settings);
+        const cabinet = trophyCabinet(raw.achievements, shown);
         // Rare ones I have, rarest first. In «Zusammen» the same achievement on PC and PlayStation
         // appears once, with the lower share.
         const rare = rareUnlocks(raw.achievements, shown, (p) => isRare(p, rareLimit));
@@ -151,6 +161,50 @@ export default function AchievementsPage() {
                 <StatTile label="Seltene" value={String(rareUnlocked)} icon="star" hint="Liste ansehen ↓" tone="review" />
               </a>
             </section>
+            {cabinet ? (
+              <Card
+                title="Trophäenschrank"
+                subtitle="PlayStation-Trophäen nach Stufe"
+                icon="medal"
+                tone="achievements"
+                action={
+                  <span className="num shrink-0 text-right text-xl leading-none" title="Punkte, die PlayStation für die Trophäenstufe zählt">
+                    {cabinet.points.toLocaleString("de-CH")}
+                    <span className="text-sm text-muted"> Pkt.</span>
+                  </span>
+                }
+              >
+                <ul className="grid grid-cols-4 gap-2 text-center">
+                  {TROPHY_TIERS.map((tier) => (
+                    <li key={tier} className="flex flex-col items-center gap-1 rounded-2xl bg-section-soft px-1 py-2.5">
+                      <span className="scale-150">
+                        <Medal tier={tier} />
+                      </span>
+                      <span className="num mt-1 text-2xl leading-none">{cabinet.tiers[tier].unlocked}</span>
+                      <span className="text-[11px] text-muted">von {cabinet.tiers[tier].total}</span>
+                    </li>
+                  ))}
+                </ul>
+                {cabinet.platinums.length > 0 ? (
+                  <>
+                    <p className="text-sm font-semibold">Platin-Regal</p>
+                    <ul className="-mx-card flex snap-x gap-3 overflow-x-auto px-card pb-1 sm:-mx-5 sm:px-5" style={{ scrollbarWidth: "none" }}>
+                      {cabinet.platinums.map(({ game, unlockedAt }) => (
+                        <li key={game.id} className="w-[5.5rem] shrink-0 snap-start">
+                          <Link href={gameHref(game.id)} className="group flex flex-col gap-1 rounded-control">
+                            <GameCover game={game} className="tilt !rounded-lg" />
+                            <span className="line-clamp-2 text-xs font-semibold leading-tight group-hover:text-section">{game.title}</span>
+                            <span className="text-[11px] text-muted">{formatDay(unlockedAt)}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <Notice>Noch keine Platin-Trophäe.</Notice>
+                )}
+              </Card>
+            ) : null}
             {nintendoOnly > 0 && active === "all" ? (
               <Notice>
                 {nintendoOnly === 1 ? "1 Nintendo-Spiel ist" : `${nintendoOnly} Nintendo-Spiele sind`} nicht aufgeführt: Nintendo hat keine Erfolge.

@@ -15,6 +15,8 @@ export interface SyncRunState {
   busy: boolean;
   error: string | null;
   start: (mode: "sync" | "test", adapter: string | null) => Promise<void>;
+  /** A run is being followed: its end reloads the data anyway. */
+  isFollowing: () => boolean;
 }
 
 export function useSyncRun(onFinished: () => void): SyncRunState {
@@ -117,5 +119,6 @@ export function useSyncRun(onFinished: () => void): SyncRunState {
     startRef.current = start;
   });
   const stableStart = useCallback((mode: "sync" | "test", adapter: string | null) => startRef.current(mode, adapter), []);
-  return useMemo(() => ({ run, busy, error, start: stableStart }), [run, busy, error, stableStart]);
+  const isFollowing = useCallback(() => following.current !== null, []);
+  return useMemo(() => ({ run, busy, error, start: stableStart, isFollowing }), [run, busy, error, stableStart, isFollowing]);
 }

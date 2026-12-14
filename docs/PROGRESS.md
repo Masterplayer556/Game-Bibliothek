@@ -28,6 +28,25 @@ Alle Phasen sind gebaut. Offen:
 2. **Marcel:** Weitere Switch-Spiele als Video aufnehmen und im Claude-Projekt mit dem Prompt aus `PROMPT-NINTENDO-VIDEO-IMPORT.md` in CSV-Dateien umwandeln; dann in der App importieren.
 3. **Später:** Minecraft-Mods (`ADDING-A-PLATFORM.md`).
 
+## Bug-Review und neue Funktionen (14.12.2026)
+
+Durchsicht mit `/take-my-usage`: 24 Fehler behoben, 7 Ideen umgesetzt. Migrationen `0010` bis `0012` sind live angewendet.
+
+**Fehler (Auswahl):**
+- **Zugang ans Konto gebunden** (`0010`): `allowed_emails.user_id`, `is_allowed_user()` prüft das Konto statt nur der E-Mail; der Sync findet seinen Nutzer über `allowed_user_ids()`. Das Secret `ALLOWED_EMAIL` braucht der Sync nur noch als Rückfall.
+- **Sync:** IGDB wiederholt 429/5xx und behält fertige Antworten; jede Anfrage bricht nach 30 s ab; neue NPSSO während eines Syncs wird mit 409 abgelehnt; jede Quelle datiert ihren Snapshot selbst; ein laufender Sync macht Abtrennen/Zusammenführen nicht mehr rückgängig; Spieldauer unter 10 Min. wird ignoriert.
+- **Spielzeit:** Sitzungsende, erster 0-Minuten-Snapshot und kurze Einbrüche richtig verteilt.
+- **App:** versteckte Erfolge bleiben verdeckt, «Hierher holen» behält Angaben, IGDB-Suche lädt die Seite nicht neu, Notiz geht beim Statuswechsel nicht verloren, Diagramm offline, ein Neuladen statt zwei nach dem Sync, 16-px-Felder auf dem iPhone, lange Titel brechen um.
+- **«Durchgespielt» ohne Datum:** Der Status braucht kein Datum mehr; «Heute» und «Kein Datum» neben dem Feld.
+
+**Neue Funktionen:**
+- **Heute vor … Jahren** (Übersicht) und **Gewohnheiten** (Statistiken: Serie, längste Serie, Spielzeit pro Wochentag), `src/core/library/habits.ts`.
+- **Trophäenschrank** (Erfolge): Trophäen pro Stufe, PlayStation-Punkte (15/30/90/300), Platin-Regal; `trophyCabinet` in `achievements.ts`.
+- **Kaufpreis und CHF pro Stunde** (`0011`: `price_chf`, `acquired_via`): Eingabe unter «Meine Angaben», Karte «Preis pro Stunde» in den Statistiken, auch im CSV-Export. Geschenkt, gratis und Abo zählen als 0 Franken. `src/core/price.ts`.
+- **Spieltagebuch** (`0012`: Tabelle `game_journal`): Karte «Tagebuch» auf der Spielseite, Einträge in der Chronik (Filter «Notizen»). Zusammenführen in App und Sync nimmt die Einträge mit; Backup und RLS-Check kennen die Tabelle.
+- **Monatsrückblick:** Rückblick mit Umschalter «Jahr | Monat» (`?month=JJJJ-MM`), in der ersten Woche eines Monats ein Hinweis auf der Übersicht. `buildMonthRecap` in `wrapped.ts`.
+- **Nur Änderungen laden:** Erfolge und Tageswerte werden beim Start (mit der Kopie im Browser) und beim Neuladen nur noch geändert gelesen, plus die Liste der IDs (`src/lib/delta.ts`). Geht etwas nicht auf, wird wie bisher alles gelesen.
+
 ## Ungespielte PlayStation-Version ausblenden (10.12.2026)
 
 Anlass: Hollow Knight auf der PS4 durchgespielt (35/35), die PS5-Version aus Versehen geladen (1,5 Min. offen, 0 Trophäen, eigene Trophäenliste). Das Spiel zeigte bei den Erfolgen «Zusammen 35/100» und zwei Reiter «PlayStation». Viele Spiele haben so eine PS4- und eine PS5-Version.

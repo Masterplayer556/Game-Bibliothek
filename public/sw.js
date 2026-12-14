@@ -39,6 +39,23 @@ function staticAssetsIn(html, pageUrl) {
   return [...found];
 }
 
+/**
+ * Chunks a script loads later by itself (e.g. the charts, imported with dynamic()): they are named in the
+ * script as "static/chunks/….js", relative to /_next/. They are not in any page's HTML, so without this
+ * they were cached only after being opened online once – offline the charts were missing.
+ */
+function chunksInScript(js, scope) {
+  const found = new Set();
+  for (const match of js.matchAll(/["'](static\/chunks\/[^"'\s]+\.js)["']/g)) {
+    try {
+      found.add(new URL(`_next/${match[1]}`, scope).href);
+    } catch {
+      // not a URL
+    }
+  }
+  return [...found];
+}
+
 /** Cache key of a page or file: without the query (?id=… of a game, ?_rsc=… of Next). */
 function keyOf(url) {
   const u = new URL(url);
@@ -55,6 +72,23 @@ async function trim(cache) {
 async function precache() {
   const cache = await caches.open(CACHE);
   const scope = self.registration.scope;
+  const seen = new Set();
+  // A file and, for scripts, the chunks it loads later (two levels are enough for Next's split)
+  const keep = async (asset, depth) => {
+    if (seen.has(asset)) return;
+    seen.add(asset);
+    let file = await cache.match(asset);
+    if (!file) {
+      const fresh = await fetch(asset);
+      if (!fresh.ok) return;
+      await cache.put(asset, fresh.clone());
+      file = fresh;
+    }
+    if (depth > 0 && asset.endsWith(".js")) {
+      const js = await file.text();
+      await Promise.allSettled(chunksInScript(js, scope).map((chunk) => keep(chunk, depth - 1)));
+    }
+  };
   await Promise.allSettled(
     PAGES.map(async (page) => {
       const url = new URL(page, scope).href;
@@ -62,13 +96,7 @@ async function precache() {
       if (!response.ok || response.redirected) return;
       const html = await response.clone().text();
       await cache.put(url, response);
-      await Promise.allSettled(
-        staticAssetsIn(html, url).map(async (asset) => {
-          if (await cache.match(asset)) return;
-          const file = await fetch(asset);
-          if (file.ok) await cache.put(asset, file);
-        }),
-      );
+      await Promise.allSettled(staticAssetsIn(html, url).map((asset) => keep(asset, 2)));
     }),
   );
 }

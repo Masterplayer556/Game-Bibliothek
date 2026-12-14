@@ -2,10 +2,12 @@
 // The data of one person fits comfortably in the browser; all statistics are computed there.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ADAPTER_CATALOG } from "@/core/adapter-catalog";
-import type { RawData } from "@/core/library";
+import type { AcquiredVia, RawData, UserDataRow } from "@/core/library";
 import { normalizeTitle } from "@/core/normalize-title";
+import { mergeUserData, USER_DATA_COLUMNS } from "@/core/user-data";
 import type { DeviceKind, GameStatus, LocalDate } from "@/core/types";
 import { fetchAll, persistBatch, recomputeDailyTotals } from "@/data/persist";
+import { applyDelta, deltaSince, type Versioned } from "./delta";
 
 export type RawPart = Exclude<keyof RawData, never>;
 
@@ -19,13 +21,19 @@ export const ALL_PARTS: readonly RawPart[] = [
   "userData",
   "connections",
   "settings",
+  "journal",
 ];
 
 /**
  * Reads the given tables only (all by default). A change reloads what it touched, not the
  * whole library: saving a note reads one table instead of nine.
  */
-export async function loadRawParts(db: SupabaseClient, parts: readonly RawPart[] = ALL_PARTS): Promise<Partial<RawData>> {
+export async function loadRawParts(
+  db: SupabaseClient,
+  parts: readonly RawPart[] = ALL_PARTS,
+  /** What is shown already: the big tables are then read only where rows changed. */
+  previous?: Partial<RawData> | null,
+): Promise<Partial<RawData>> {
   // Column lists are dynamic strings, so the client cannot infer row types: cast once here.
   const all = <T>(table: string, columns: string, order = "id") =>
     fetchAll<T>(
@@ -36,6 +44,27 @@ export async function loadRawParts(db: SupabaseClient, parts: readonly RawPart[]
         }>,
     );
 
+  const changedSince = <T>(table: string, columns: string, since: string) =>
+    fetchAll<T>(
+      (from, to) =>
+        db.from(table).select(columns).gte("updated_at", since).order("id").range(from, to) as unknown as PromiseLike<{
+          data: T[] | null;
+          error: { message: string } | null;
+        }>,
+    );
+  // Only the changed rows and the list of ids; everything when that does not add up.
+  const delta = async <T extends Versioned>(table: string, columns: string, known: readonly unknown[] | undefined): Promise<T[]> => {
+    const since = deltaSince(known);
+    if (since) {
+      const [ids, changed] = await Promise.all([all<{ id: number }>(table, "id"), changedSince<T>(table, columns, since)]);
+      const rows = applyDelta(known as T[], changed, ids.map((r) => r.id));
+      if (rows) return rows;
+    }
+    return all<T>(table, columns);
+  };
+  type Achievement = RawData["achievements"][number] & Versioned;
+  type Daily = RawData["daily"][number] & Versioned;
+
   const loaders: { [K in RawPart]: () => Promise<RawData[K]> } = {
     games: () => all("games", "id, title, cover_url, genres, release_year, igdb_id, time_to_beat"),
     platformGames: () =>
@@ -44,16 +73,18 @@ export async function loadRawParts(db: SupabaseClient, parts: readonly RawPart[]
         "id, game_id, platform, source, external_id, title, cover_url, device_kind, owned, first_played_at, last_played_at, total_playtime_minutes, achievements_unlocked, achievements_total",
       ),
     devices: () => all("devices", "id, platform, kind, label"),
-    daily: () => all("daily_playtime", "platform_game_id, device_id, play_date, minutes, source, estimated"),
+    daily: () => delta<Daily>("daily_playtime", "id, updated_at, platform_game_id, device_id, play_date, minutes, source, estimated", previous?.daily),
     snapshots: () => all("playtime_snapshots", "platform_game_id, taken_at, total_minutes, last_played_at"),
     achievements: async () =>
       (
-        await all<RawData["achievements"][number]>(
+        await delta<Achievement>(
           "achievements",
-          "platform_game_id, external_id, name, description, icon_url, unlocked_at, rarity_percent, tier",
+          "id, updated_at, platform_game_id, external_id, name, description, icon_url, unlocked_at, rarity_percent, tier, hidden",
+          previous?.achievements,
         )
       ).map((a) => ({ ...a, rarity_percent: a.rarity_percent == null ? null : Number(a.rarity_percent) })),
-    userData: () => all("game_user_data", "game_id, status, favorite, note, hide_from_pile, hidden, rating, completed_on", "game_id"),
+    userData: () => all("game_user_data", USER_DATA_COLUMNS, "game_id"),
+    journal: () => all("game_journal", "id, game_id, entry_date, body", "id"),
     connections: () =>
       all(
         "platform_connections",
@@ -98,8 +129,9 @@ export class ReloadOrder {
 }
 
 /** Everything the app shows, as stored (shared trophy lists not yet joined, see the provider). */
-export async function loadRawData(db: SupabaseClient): Promise<RawData> {
-  return (await loadRawParts(db)) as RawData;
+/** Everything; with `previous` (what is shown) the big tables are read only where they changed. */
+export async function loadRawData(db: SupabaseClient, previous?: Partial<RawData> | null): Promise<RawData> {
+  return (await loadRawParts(db, ALL_PARTS, previous)) as RawData;
 }
 
 function check(error: { message: string } | null): void {
@@ -114,6 +146,8 @@ export interface UserDataPatch {
   hidden?: boolean;
   rating?: number | null;
   completed_on?: LocalDate | null;
+  price_chf?: number | null;
+  acquired_via?: AcquiredVia | null;
 }
 
 export async function saveUserData(
@@ -126,6 +160,19 @@ export async function saveUserData(
   const { error } = await db
     .from("game_user_data")
     .upsert({ game_id: gameId, user_id: userId, ...current, ...patch }, { onConflict: "game_id" });
+  check(error);
+}
+
+/** Adds a «Spieltagebuch» entry. */
+export async function addJournalEntry(db: SupabaseClient, userId: string, gameId: string, date: LocalDate, body: string): Promise<void> {
+  const text = body.trim();
+  if (!text) throw new Error("Der Eintrag ist leer.");
+  const { error } = await db.from("game_journal").insert({ user_id: userId, game_id: gameId, entry_date: date, body: text.slice(0, 2000) });
+  check(error);
+}
+
+export async function deleteJournalEntry(db: SupabaseClient, id: string): Promise<void> {
+  const { error } = await db.from("game_journal").delete().eq("id", id);
   check(error);
 }
 
@@ -159,6 +206,28 @@ async function recomputeDerivedTotals(db: SupabaseClient, gameIds: readonly stri
   await recomputeDailyTotals(db, rows[0]!.user_id, rows.map((r) => r.id));
 }
 
+export { mergeUserData } from "@/core/user-data";
+
+async function carryUserData(db: SupabaseClient, targetGameId: string, sourceGameId: string): Promise<void> {
+  const cols = USER_DATA_COLUMNS;
+  const [from, to] = await Promise.all([
+    db.from("game_user_data").select(cols).eq("game_id", sourceGameId).maybeSingle(),
+    db.from("game_user_data").select(cols).eq("game_id", targetGameId).maybeSingle(),
+  ]);
+  check(from.error);
+  check(to.error);
+  const source = from.data as UserDataRow | null;
+  if (!source) return;
+  const target = to.data as UserDataRow | null;
+  if (!target) {
+    const moved = await db.from("game_user_data").update({ game_id: targetGameId }).eq("game_id", sourceGameId);
+    check(moved.error);
+    return;
+  }
+  const merged = await db.from("game_user_data").update(mergeUserData(target, source)).eq("game_id", targetGameId);
+  check(merged.error);
+}
+
 /** Moves all platform entries of `sourceGameId` to `targetGameId`; the sync keeps it that way. */
 export async function mergeGames(db: SupabaseClient, targetGameId: string, sourceGameId: string): Promise<void> {
   if (targetGameId === sourceGameId) return;
@@ -169,7 +238,12 @@ export async function mergeGames(db: SupabaseClient, targetGameId: string, sourc
   check(moved.error);
   const locked = await db.from("platform_games").update({ game_link_locked: true }).eq("game_id", targetGameId);
   check(locked.error);
-  // The emptied game and its notes are no longer needed.
+  // Keep what was entered by hand for the other game (status, rating, «Durchgespielt am», note …): deleting
+  // the game removes its game_user_data (on delete cascade). Fields the target already has win.
+  await carryUserData(db, targetGameId, sourceGameId);
+  // The diary entries go along (they would be deleted with the game too).
+  const journal = await db.from("game_journal").update({ game_id: targetGameId }).eq("game_id", sourceGameId);
+  check(journal.error);
   const removed = await db.from("games").delete().eq("id", sourceGameId);
   check(removed.error);
   await recomputeDerivedTotals(db, [targetGameId]);

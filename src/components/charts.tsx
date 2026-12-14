@@ -29,10 +29,21 @@ export function bucketLabel(key: string, bucket: Bucket, long = false): string {
 }
 
 /** Playtime per day, week, month or year (Recharts, loaded when first shown). */
-export const PlaytimeChart = dynamic(() => import("./playtime-chart").then((m) => m.PlaytimeChart), {
-  ssr: false,
-  loading: () => <div className="h-56 w-full" aria-hidden />,
-});
+export const PlaytimeChart = dynamic(
+  () =>
+    import("./playtime-chart").then(
+      (m) => m.PlaytimeChart,
+      // Offline without the chart's script in the cache: a note instead of the error page
+      () =>
+        function ChartUnavailable() {
+          return <p className="grid h-56 place-items-center text-sm text-muted">Diagramm offline nicht verfügbar.</p>;
+        },
+    ),
+  {
+    ssr: false,
+    loading: () => <div className="h-56 w-full" aria-hidden />,
+  },
+);
 
 /** Horizontal share bars with direct labels: «label, bar, value». */
 export function ShareBars({

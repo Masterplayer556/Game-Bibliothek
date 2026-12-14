@@ -305,7 +305,7 @@ export function Segmented<T extends string>({
 }) {
   const index = Math.max(0, options.findIndex((o) => o.id === value));
   return (
-    <div role="group" aria-label={label} className={`segmented ${className}`} style={{ "--count": options.length, "--index": index } as CSSProperties}>
+    <div role="group" aria-label={label} className={`segmented ${className}`} data-many={options.length >= 5 || undefined} style={{ "--count": options.length, "--index": index } as CSSProperties}>
       <span aria-hidden className="segmented-pill" />
       {options.map((o) => (
         <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)} className="segmented-option">

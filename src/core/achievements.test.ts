@@ -9,6 +9,7 @@ import {
   rareUnlocks,
   recentUnlocks,
   shownEntries,
+  trophyCabinet,
 } from "./achievements";
 import { isRare, readRareLimit } from "./rare";
 import { buildLibrary, type AchievementRow, type RawData } from "./library";
@@ -109,6 +110,13 @@ describe("mergeAchievements", () => {
     const grimm = merged.find((m) => m.name === "Grimm")!;
     expect(grimm.unlockedAt).toBe("2026-01-04T10:00:00Z");
     expect(merged[0]!.rarityPercent).toBe(35);
+  });
+
+  it("marks an achievement hidden when any platform hides it (secret trophies)", () => {
+    const rows = [{ ...HK[1]!, hidden: true }, HK[4]!];
+    const merged = mergeAchievements(rows, platformOf);
+    expect(merged.map((m) => m.hidden)).toEqual([true]);
+    expect(mergeAchievements([HK[0]!], platformOf)[0]!.hidden).toBe(false);
   });
 
   it("never joins two achievements of the same platform", () => {
@@ -220,5 +228,45 @@ describe("orderAchievements", () => {
     const copy = [...rows];
     orderAchievements(rows, "next", get);
     expect(rows).toEqual(copy);
+  });
+});
+
+describe("trophyCabinet", () => {
+  const astro = library.byId.get("g-ps")!;
+  const hk = library.byId.get("g-both")!;
+  const shown = new Map([
+    ["astro-ps4", { game: astro, platform: "psn" as const }],
+    ["astro-ps5", { game: astro, platform: "psn" as const }],
+    ["hk-psn", { game: hk, platform: "psn" as const }],
+    ["hk-steam", { game: hk, platform: "steam" as const }],
+  ]);
+  const t = (entryId: string, n: number, tier: string | null, unlockedAt: string | null): AchievementRow => ({ ...ach(entryId, n, `T${n}`, unlockedAt), tier });
+
+  it("counts trophies per tier, their points and the platinum shelf", () => {
+    const cabinet = trophyCabinet(
+      [
+        t("astro-ps5", 1, "platinum", "2026-05-01T10:00:00Z"),
+        t("astro-ps4", 1, "platinum", "2026-03-01T10:00:00Z"),
+        t("astro-ps5", 2, "gold", "2026-04-01T10:00:00Z"),
+        t("hk-psn", 1, "platinum", null),
+        t("hk-psn", 2, "Bronze", "2026-01-01T10:00:00Z"),
+        t("hk-psn", 3, "silver", null),
+        t("hk-steam", 1, null, "2026-01-01T10:00:00Z"),
+        t("other", 1, "gold", "2026-01-01T10:00:00Z"),
+      ],
+      shown,
+    )!;
+    expect(cabinet.tiers).toEqual({
+      platinum: { unlocked: 2, total: 3 },
+      gold: { unlocked: 1, total: 1 },
+      silver: { unlocked: 0, total: 1 },
+      bronze: { unlocked: 1, total: 1 },
+    });
+    expect(cabinet.points).toBe(300 * 2 + 90 + 15);
+    expect(cabinet.platinums).toEqual([{ game: astro, unlockedAt: "2026-03-01T10:00:00Z" }]);
+  });
+
+  it("is null without any trophy tier (Steam only)", () => {
+    expect(trophyCabinet([t("hk-steam", 1, null, "2026-01-01T10:00:00Z")], shown)).toBeNull();
   });
 });

@@ -14,7 +14,7 @@ import { formatRating } from "@/core/my-data";
 import type { RareLimit } from "@/core/rare";
 import { memoPerObject } from "@/lib/memo";
 
-type Filter = "all" | "start" | "hours" | "achievements";
+type Filter = "all" | "start" | "hours" | "achievements" | "journal";
 
 // Built once per library: a tap on a filter or «Weiter zurück» only picks from it.
 const chronicleOf = memoPerObject((library: Library, raw: RawData, rareLimit: RareLimit) =>
@@ -27,6 +27,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "start", label: "Start/Ziel" },
   { id: "hours", label: "Stunden" },
   { id: "achievements", label: "Erfolge" },
+  { id: "journal", label: "Notizen" },
 ];
 
 const FILTER_KINDS: Record<Filter, ChronicleKind[] | null> = {
@@ -34,6 +35,7 @@ const FILTER_KINDS: Record<Filter, ChronicleKind[] | null> = {
   start: ["start", "finished"],
   hours: ["milestone"],
   achievements: ["platinum", "complete", "rare"],
+  journal: ["journal"],
 };
 
 /** How each kind of event looks: icon and colour. */
@@ -43,6 +45,7 @@ const LOOK: Record<ChronicleKind, { icon: IconName; tone: Section }> = {
   complete: { icon: "trophy", tone: "achievements" },
   platinum: { icon: "crown", tone: "chronicle" },
   finished: { icon: "check", tone: "add" },
+  journal: { icon: "pencil", tone: "review" },
   rare: { icon: "star", tone: "review" },
   device: { icon: "gamepad", tone: "platforms" },
   tracking: { icon: "sync", tone: "home" },
@@ -89,6 +92,8 @@ function describe(event: ChronicleEvent, library: Library): { title: ReactNode; 
       return { title: "Platin-Trophäe", line: `${name}${event.achievement?.rarityPercent != null ? ` · ${formatPercent(event.achievement.rarityPercent)} % der Spieler` : ""}` };
     case "finished":
       return { title: name, line: game?.rating != null ? `Durchgespielt · ★ ${formatRating(game.rating)}` : "Durchgespielt" };
+    case "journal":
+      return { title: name, line: event.text ?? "" };
     case "rare":
       return {
         title: event.achievement?.name ?? "Seltener Erfolg",
@@ -110,7 +115,9 @@ function EventRow({ event, library }: { event: ChronicleEvent; library: Library 
       {game ? <GameCover game={game} className="w-11 shrink-0 !rounded-lg" /> : null}
       <span className="min-w-0 flex-1">
         <span className="block font-display text-[15px] font-bold leading-snug">{title}</span>
-        {line ? <span className="mt-0.5 block truncate text-xs text-muted">{line}</span> : null}
+        {line ? (
+          <span className={`mt-0.5 block text-xs text-muted ${event.kind === "journal" ? "whitespace-pre-line wrap-anywhere" : "truncate"}`}>{line}</span>
+        ) : null}
       </span>
       <span className="shrink-0 self-start pt-0.5 text-[11px] font-semibold text-muted">{dayLabel(event.date)}</span>
     </span>

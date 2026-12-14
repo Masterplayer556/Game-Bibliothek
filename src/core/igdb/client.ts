@@ -155,28 +155,53 @@ export function parseGame(raw: unknown): IgdbGame | null {
   };
 }
 
-async function post(session: IgdbSession, path: string, body: string): Promise<unknown> {
-  let response: Response;
-  try {
-    response = await session.fetch(`${API}${path}`, {
-      method: "POST",
-      headers: {
-        "Client-ID": session.clientId,
-        Authorization: `Bearer ${session.accessToken}`,
-        Accept: "application/json",
-        "Content-Type": "text/plain",
-      },
-      body,
-    });
-  } catch {
-    throw new IgdbError(0, "IGDB ist nicht erreichbar.");
+/** How long one IGDB request may take before it counts as failed (a hanging server must not stall the sync). */
+export const IGDB_TIMEOUT_MS = 30_000;
+/** Repeats after 429 (too many requests) or a server error; searches change nothing, so repeating is safe. */
+const IGDB_RETRIES = 3;
+
+async function post(session: IgdbSession, path: string, body: string, retryWaitMs = 1000): Promise<unknown> {
+  for (let attempt = 0; ; attempt++) {
+    let response: Response;
+    try {
+      response = await session.fetch(`${API}${path}`, {
+        method: "POST",
+        headers: {
+          "Client-ID": session.clientId,
+          Authorization: `Bearer ${session.accessToken}`,
+          Accept: "application/json",
+          "Content-Type": "text/plain",
+        },
+        body,
+        signal: AbortSignal.timeout(IGDB_TIMEOUT_MS),
+      });
+    } catch {
+      throw new IgdbError(0, "IGDB ist nicht erreichbar.");
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new IgdbError(response.status, "IGDB lehnt die Anmeldung ab. Bitte IGDB_CLIENT_ID und IGDB_CLIENT_SECRET prüfen.");
+    }
+    const transient = response.status === 429 || response.status >= 500;
+    if (transient && attempt < IGDB_RETRIES) {
+      const after = Number(response.headers.get("Retry-After"));
+      await new Promise((resolve) => setTimeout(resolve, after > 0 ? Math.min(after * 1000, 10_000) : retryWaitMs * 2 ** attempt));
+      continue;
+    }
+    if (response.status === 429) throw new IgdbError(429, "IGDB bremst die Abfragen. Der nächste Sync versucht es erneut.");
+    if (!response.ok) throw new IgdbError(response.status, `IGDB antwortet mit einem Fehler (Status ${response.status}).`);
+    return response.json();
   }
-  if (response.status === 401 || response.status === 403) {
-    throw new IgdbError(response.status, "IGDB lehnt die Anmeldung ab. Bitte IGDB_CLIENT_ID und IGDB_CLIENT_SECRET prüfen.");
+}
+
+/** A batch of searches stopped part-way: `partial` holds the answers that did come. */
+export class IgdbPartialError extends IgdbError {
+  constructor(
+    stopped: IgdbError,
+    readonly partial: Map<string, IgdbGame[]>,
+  ) {
+    super(stopped.status, stopped.message);
+    this.name = "IgdbPartialError";
   }
-  if (response.status === 429) throw new IgdbError(429, "IGDB bremst die Abfragen. Der nächste Sync versucht es erneut.");
-  if (!response.ok) throw new IgdbError(response.status, `IGDB antwortet mit einem Fehler (Status ${response.status}).`);
-  return response.json();
 }
 
 /** One search, e.g. for the «choose another game» dialog. */
@@ -202,7 +227,13 @@ export async function searchMany(
   for (let i = 0; i < queries.length; i++) {
     if (i > 0 && intervalMs > 0) await new Promise((resolve) => setTimeout(resolve, intervalMs));
     const q = queries[i]!;
-    out.set(q.key, await searchGames(session, q.title, limit));
+    try {
+      out.set(q.key, await searchGames(session, q.title, limit));
+    } catch (error) {
+      // Keep what was found so far – otherwise one failure threw away the whole run's searches
+      if (error instanceof IgdbError && out.size > 0) throw new IgdbPartialError(error, out);
+      throw error;
+    }
   }
   return out;
 }

@@ -219,6 +219,31 @@ describe("persistBatch on later runs", () => {
     expect(after[0]).toEqual({ game_id: other, game_link_locked: true });
   });
 
+  it("does not undo a split or merge the app made while the sync ran", async () => {
+    const moved = (await rows<{ id: string }>("select id from game_bibliothek.games where normalized_title = 'superhot'"))[0]!.id;
+    // The app moves the entry right after the sync read it, before the sync writes.
+    const racing = {
+      from: (table: string) => {
+        const real = db.from(table);
+        if (table !== "platform_games") return real;
+        return new Proxy(real, {
+          get(target, key, receiver) {
+            if (key !== "upsert") return Reflect.get(target, key, receiver);
+            return async (...args: Parameters<typeof target.upsert>) => {
+              await pg.query("update game_bibliothek.platform_games set game_id = $1 where external_id = '730'", [moved]);
+              return target.upsert(...args);
+            };
+          },
+        });
+      },
+    } as unknown as SupabaseClient;
+    await persistBatch(racing, USER, steam(240, "2026-11-13T10:00:00Z"), new Date("2026-11-13T12:00:00Z"));
+    const after = await rows<{ game_id: string; total_playtime_minutes: number }>(
+      "select game_id, total_playtime_minutes from game_bibliothek.platform_games where external_id = '730'",
+    );
+    expect(after[0]).toEqual({ game_id: moved, total_playtime_minutes: 240 });
+  });
+
   it("keeps stored values that a later run does not report", async () => {
     await pg.query("update game_bibliothek.platform_games set cover_url = 'https://example.com/c.jpg' where external_id = '730'");
     await persistBatch(db, USER, steam(200), new Date("2026-11-11T12:00:00Z"));

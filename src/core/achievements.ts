@@ -23,6 +23,8 @@ export interface MergedAchievement {
   unlockedAt: string | null;
   /** Lowest share of players (rarest platform), if known. */
   rarityPercent: number | null;
+  /** Hidden on any platform (secret trophy) */
+  hidden: boolean;
 }
 
 export interface ProgressRow {
@@ -99,6 +101,7 @@ export function mergeAchievements(
       unlockedOn: unlocked.map((t) => t.platform),
       unlockedAt: unlocked.reduce<string | null>((min, t) => (!min || t.row.unlocked_at! < min ? t.row.unlocked_at! : min), null),
       rarityPercent: rarities.length > 0 ? Math.min(...rarities) : null,
+      hidden: twins.some((t) => t.row.hidden === true),
     };
   });
 }
@@ -311,4 +314,47 @@ export function dedupeSharedTrophyLists(raw: RawData): RawData {
         : { ...e, achievements_total: null, achievements_unlocked: null };
     }),
   };
+}
+
+export const TROPHY_TIERS = ["platinum", "gold", "silver", "bronze"] as const;
+export type TrophyTier = (typeof TROPHY_TIERS)[number];
+
+/** Points PlayStation gives per trophy (they make the trophy level). */
+export const TROPHY_POINTS: Record<TrophyTier, number> = { platinum: 300, gold: 90, silver: 30, bronze: 15 };
+
+export interface TrophyCabinet {
+  /** Unlocked and all trophies per tier. */
+  tiers: Record<TrophyTier, { unlocked: number; total: number }>;
+  /** Points of the unlocked trophies. */
+  points: number;
+  /** Games with their platinum, newest first. */
+  platinums: { game: LibraryGame; unlockedAt: string }[];
+}
+
+/**
+ * «Trophäenschrank»: the PlayStation trophies of the shown entries by tier. null when none of
+ * them has a trophy with a tier (Steam achievements have none).
+ */
+export function trophyCabinet(achievements: readonly RawAchievement[], entries: ReadonlyMap<string, ShownEntry>): TrophyCabinet | null {
+  const tiers = Object.fromEntries(TROPHY_TIERS.map((t) => [t, { unlocked: 0, total: 0 }])) as TrophyCabinet["tiers"];
+  let points = 0;
+  let any = false;
+  const platinums = new Map<string, { game: LibraryGame; unlockedAt: string }>();
+  for (const a of achievements) {
+    const entry = entries.get(a.platform_game_id);
+    const tier = a.tier?.toLowerCase() as TrophyTier | undefined;
+    if (!entry || !tier || !(tier in TROPHY_POINTS)) continue;
+    any = true;
+    tiers[tier].total++;
+    if (!a.unlocked_at) continue;
+    tiers[tier].unlocked++;
+    points += TROPHY_POINTS[tier];
+    if (tier === "platinum") {
+      // PS4 and PS5 version with their own list: the game is on the shelf once, the first time.
+      const known = platinums.get(entry.game.id);
+      if (!known || a.unlocked_at < known.unlockedAt) platinums.set(entry.game.id, { game: entry.game, unlockedAt: a.unlocked_at });
+    }
+  }
+  if (!any) return null;
+  return { tiers, points, platinums: [...platinums.values()].sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt)) };
 }

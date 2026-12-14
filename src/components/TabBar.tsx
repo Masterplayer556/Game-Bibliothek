@@ -257,6 +257,10 @@ function useLiquidLens(index: number, range: [number, number], onPick: (slot: nu
     },
     // The browser took the pointer away (window lost focus, a dialog …) before it was let go.
     onLostPointerCapture(event: PointerEvent<HTMLElement>) {
+      // Only the bar's own capture counts. On touch the browser first captures the finger on the icon that was
+      // touched; when setPointerCapture moves it to the bar, the icon reports losing it, and that event bubbles
+      // up here – without this check every drag with a finger was cancelled right away.
+      if (event.target !== event.currentTarget) return;
       if (drag.current?.id === event.pointerId) release(resting.current);
     },
   };

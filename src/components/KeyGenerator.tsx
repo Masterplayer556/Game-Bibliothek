@@ -53,7 +53,7 @@ export function KeyGenerator() {
             readOnly
             value={key}
             aria-label="Erzeugter Schlüssel"
-            className="rounded-control border border-border-strong bg-field px-2.5 py-1.5 font-mono text-xs text-text"
+            className="rounded-control border border-border-strong bg-field px-2.5 py-1.5 font-mono text-base text-text sm:text-xs"
             onFocus={(e) => e.currentTarget.select()}
           />
           <p>

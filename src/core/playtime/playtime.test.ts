@@ -401,3 +401,51 @@ describe("spreadOverGap (sync gap of several days)", () => {
     expect(parts.map((p) => [p.date, p.minutes])).toEqual([["2026-03-11", 1440], ["2026-03-12", 360]]);
   });
 });
+
+describe("snapshotsToDays: late bookings and reading errors (B6, B7, B19)", () => {
+  const days = (r: ReturnType<typeof snapshotsToDays>) => r.days.map((d) => [d.date, d.minutes, d.estimated]);
+
+  it("recognises the end of a session even with two pending reports", () => {
+    const r = snapshotsToDays([
+      snap("2026-12-08T20:00:00Z", 1000, "2026-12-08T10:00:00Z"),
+      snap("2026-12-09T14:00:00Z", 1000, "2026-12-09T13:39:00Z"),
+      snap("2026-12-09T18:00:00Z", 1000, "2026-12-09T17:00:00Z"),
+      snap("2026-12-09T22:08:00Z", 1497, "2026-12-09T21:56:00Z"),
+    ]);
+    expect(days(r)).toEqual([["2026-12-09", 497, false]]);
+    expect(r.pending).toEqual([]);
+  });
+
+  it("does not share a session with an older day that was only opened briefly", () => {
+    const r = snapshotsToDays([
+      snap("2026-12-05T20:00:00Z", 1000, "2026-12-05T10:00:00Z"),
+      snap("2026-12-06T20:00:00Z", 1000, "2026-12-06T12:00:00Z"),
+      snap("2026-12-09T14:00:00Z", 1000, "2026-12-09T13:39:00Z"),
+      snap("2026-12-09T22:08:00Z", 1497, "2026-12-09T21:56:00Z"),
+    ]);
+    expect(days(r)).toEqual([["2026-12-09", 497, false]]);
+  });
+
+  it("puts the first session of a brand-new game on the day it was played", () => {
+    const r = snapshotsToDays([
+      snap("2026-12-06T14:00:00Z", 0, "2026-12-06T12:00:00Z"),
+      snap("2026-12-08T20:00:00Z", 240, "2026-12-06T12:00:00Z"),
+    ]);
+    expect(r.days.map((d) => [d.date, d.minutes])).toEqual([["2026-12-06", 240]]);
+  });
+
+  it("treats a short drop to 0 as a reading error, not as the whole lifetime on one day", () => {
+    const r = snapshotsToDays([
+      snap("2026-12-01T08:00:00Z", 3000),
+      snap("2026-12-01T12:00:00Z", 0),
+      snap("2026-12-01T18:00:00Z", 3060),
+    ]);
+    expect(r.days.map((d) => d.minutes)).toEqual([60]);
+  });
+
+  it("still counts after a real reset (the total stays lower)", () => {
+    const r = snapshotsToDays([snap("2026-12-01T08:00:00Z", 3000), snap("2026-12-02T08:00:00Z", 0), snap("2026-12-03T08:00:00Z", 30)]);
+    expect(r.days.map((d) => d.minutes)).toEqual([30]);
+  });
+});
+

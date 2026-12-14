@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { STATUS_LABEL } from "@/core/labels";
 import type { LibraryGame } from "@/core/library";
+import { ACQUIRED_VIA, type AcquiredVia } from "@/core/library";
 import { formatRating, nextRating, RATING_MAX, statusChange } from "@/core/my-data";
+import { ACQUIRED_LABEL, chfPerHour, formatChf, parsePrice } from "@/core/price";
 import { toLocalDate } from "@/core/time";
 import { GAME_STATUSES, type GameStatus } from "@/core/types";
 import { saveUserData, type UserDataPatch } from "@/lib/library-data";
@@ -15,6 +17,14 @@ import { useAction } from "./use-action";
 export function MyData({ game, userId, reload }: { game: LibraryGame; userId: string; reload: () => Promise<void> }) {
   const { busy, error, run } = useAction(reload);
   const [note, setNote] = useState(game.note);
+  // Saved values that changed (after saving, or from another device): take them over – but never over
+  // a draft that is still being typed. (The card used to be rebuilt instead, which threw the draft away
+  // whenever the status or the day changed.)
+  const [savedNote, setSavedNote] = useState(game.note);
+  if (savedNote !== game.note) {
+    setSavedNote(game.note);
+    if (note === savedNote) setNote(game.note);
+  }
   const current = {
     status: game.status,
     favorite: game.favorite,
@@ -23,14 +33,36 @@ export function MyData({ game, userId, reload }: { game: LibraryGame; userId: st
     hidden: game.hidden,
     rating: game.rating,
     completed_on: game.completedOn,
+    price_chf: game.priceChf,
+    acquired_via: game.acquiredVia,
   };
   const save = (patch: UserDataPatch) => run(() => saveUserData(getSupabase(), userId, game.id, current, patch));
   const today = toLocalDate(new Date());
   // The day is saved when the field is left: typing a date must not save half of it.
   const [completedOn, setCompletedOn] = useState(game.completedOn ?? "");
+  const [savedCompletedOn, setSavedCompletedOn] = useState(game.completedOn ?? "");
+  if (savedCompletedOn !== (game.completedOn ?? "")) {
+    setSavedCompletedOn(game.completedOn ?? "");
+    if (completedOn === savedCompletedOn) setCompletedOn(game.completedOn ?? "");
+  }
   const saveCompletedOn = () => {
     if (completedOn !== (game.completedOn ?? "")) void save({ completed_on: completedOn || null });
   };
+  // The price is saved when the field is left, like the day.
+  const priceText = (value: number | null) => (value == null ? "" : value.toFixed(2));
+  const [price, setPrice] = useState(priceText(game.priceChf));
+  const [savedPrice, setSavedPrice] = useState(game.priceChf);
+  if (savedPrice !== game.priceChf) {
+    setSavedPrice(game.priceChf);
+    if (parsePrice(price) === savedPrice) setPrice(priceText(game.priceChf));
+  }
+  const parsedPrice = parsePrice(price);
+  const savePrice = () => {
+    if (parsedPrice === undefined || parsedPrice === game.priceChf) return;
+    // A price typed for a game without «how» is a purchase.
+    void save({ price_chf: parsedPrice, ...(parsedPrice != null && !game.acquiredVia ? { acquired_via: "bought" as const } : {}) });
+  };
+  const perHour = chfPerHour(game);
 
   return (
     <Card title="Meine Angaben" icon="pencil" tone="review">
@@ -41,7 +73,7 @@ export function MyData({ game, userId, reload }: { game: LibraryGame; userId: st
             className={fieldClass}
             value={game.status ?? ""}
             disabled={busy}
-            onChange={(e) => save(statusChange((e.target.value || null) as GameStatus | null, game.completedOn, today))}
+            onChange={(e) => save(statusChange((e.target.value || null) as GameStatus | null))}
           >
             <option value="">Kein Status</option>
             {GAME_STATUSES.map((s) => (
@@ -87,18 +119,86 @@ export function MyData({ game, userId, reload }: { game: LibraryGame; userId: st
             )}
           </div>
         </div>
+        <div className="flex flex-col gap-1 text-sm font-medium">
+          <label htmlFor={`completed-${game.id}`}>Durchgespielt am</label>
+          <div className="flex items-center gap-2">
+            <input
+              id={`completed-${game.id}`}
+              type="date"
+              className={`${fieldClass} min-w-0 flex-1`}
+              value={completedOn}
+              max={today}
+              disabled={busy}
+              onChange={(e) => setCompletedOn(e.target.value)}
+              onBlur={saveCompletedOn}
+            />
+            {completedOn ? (
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setCompletedOn("");
+                  void save({ completed_on: null });
+                }}
+              >
+                Kein Datum
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setCompletedOn(today);
+                  void save({ completed_on: today });
+                }}
+              >
+                Heute
+              </Button>
+            )}
+          </div>
+          <span className="text-xs font-normal text-muted">Freiwillig – leer lassen, wenn du es nicht mehr weisst.</span>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-stack sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm font-medium">
-          Durchgespielt am
-          <input
-            type="date"
+          Erhalten
+          <select
             className={fieldClass}
-            value={completedOn}
-            max={today}
+            value={game.acquiredVia ?? ""}
             disabled={busy}
-            onChange={(e) => setCompletedOn(e.target.value)}
-            onBlur={saveCompletedOn}
-          />
+            onChange={(e) => save({ acquired_via: (e.target.value || null) as AcquiredVia | null })}
+          >
+            <option value="">Keine Angabe</option>
+            {ACQUIRED_VIA.map((v) => (
+              <option key={v} value={v}>{ACQUIRED_LABEL[v]}</option>
+            ))}
+          </select>
         </label>
+        <div className="flex flex-col gap-1 text-sm font-medium">
+          <label htmlFor={`price-${game.id}`}>Preis (CHF)</label>
+          <input
+            id={`price-${game.id}`}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="z. B. 59.90"
+            className={fieldClass}
+            value={price}
+            disabled={busy}
+            aria-invalid={parsedPrice === undefined}
+            onChange={(e) => setPrice(e.target.value)}
+            onBlur={savePrice}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
+          />
+          <span className="text-xs font-normal text-muted">
+            {parsedPrice === undefined
+              ? "Bitte nur einen Betrag, z. B. 59.90."
+              : perHour != null
+                ? `${formatChf(perHour)} pro Stunde gespielt`
+                : "Freiwillig – für «CHF pro Stunde» unter Statistiken."}
+          </span>
+        </div>
       </div>
       <label className="flex flex-col gap-1 text-sm font-medium">
         Notiz

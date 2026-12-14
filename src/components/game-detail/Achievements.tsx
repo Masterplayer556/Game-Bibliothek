@@ -121,11 +121,9 @@ export function Achievements({ game, raw }: { game: LibraryGame; raw: RawData })
               <li key={m.key} className={`skip-offscreen flex gap-3 text-sm [--skip-size:3rem] ${m.unlockedAt ? "" : "opacity-50"}`}>
                 <AchievementIcon url={m.iconUrl} />
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    {m.name}
+                  <Secret hidden={m.hidden && !m.unlockedAt} name={m.name} description={m.description}>
                     <RareBadge percent={m.rarityPercent} limit={rareLimit} />
-                  </span>
-                  {m.description ? <span className="block text-xs text-muted">{m.description}</span> : null}
+                  </Secret>
                   <span className="block text-xs text-muted">
                     {m.platforms.map((p) => `${ACHIEVEMENT_PLATFORM_LABEL[p] ?? PLATFORM_LABEL[p]} ${m.unlockedOn.includes(p) ? "✓" : "–"}`).join(" · ")}
                   </span>
@@ -148,12 +146,9 @@ export function Achievements({ game, raw }: { game: LibraryGame; raw: RawData })
               <li key={`${a.platform_game_id}-${a.external_id}`} className={`skip-offscreen flex gap-3 text-sm [--skip-size:3rem] ${a.unlocked_at ? "" : "opacity-50"}`}>
                 <AchievementIcon url={a.icon_url} />
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <Medal tier={a.tier} />
-                    {a.name}
+                  <Secret hidden={a.hidden === true && !a.unlocked_at} name={a.name} description={a.description} medal={<Medal tier={a.tier} />}>
                     <RareBadge percent={a.rarity_percent} limit={rareLimit} />
-                  </span>
-                  {a.description ? <span className="block text-xs text-muted">{a.description}</span> : null}
+                  </Secret>
                 </span>
                 <span className="shrink-0 text-right text-xs text-muted">
                   {a.unlocked_at ? formatDay(a.unlocked_at) : "gesperrt"}
@@ -165,5 +160,45 @@ export function Achievements({ game, raw }: { game: LibraryGame; raw: RawData })
         </details>
       ) : null}
     </Card>
+  );
+}
+
+/**
+ * Name and description of an achievement. A hidden («secret») one that is still locked shows only
+ * «Versteckter Erfolg» – its text is often a story spoiler – until tapped.
+ */
+function Secret({
+  hidden,
+  name,
+  description,
+  medal,
+  children,
+}: {
+  hidden: boolean;
+  name: string;
+  description: string | null;
+  medal?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  const [shown, setShown] = useState(false);
+  if (hidden && !shown) {
+    return (
+      <span className="flex flex-wrap items-center gap-1.5">
+        {medal}
+        <button type="button" className="italic underline decoration-dotted underline-offset-2" onClick={() => setShown(true)}>
+          Versteckter Erfolg – antippen zum Aufdecken
+        </button>
+      </span>
+    );
+  }
+  return (
+    <>
+      <span className="flex flex-wrap items-center gap-1.5">
+        {medal}
+        {name}
+        {children}
+      </span>
+      {description ? <span className="block text-xs text-muted">{description}</span> : null}
+    </>
   );
 }
