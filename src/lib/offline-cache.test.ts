@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CACHE_VERSION, storedSession, usableCache } from "./offline-cache";
 
-const raw = { games: [], platformGames: [], devices: [], daily: [], snapshots: [], achievements: [], userData: [], connections: [], settings: {} };
+const raw = { games: [], platformGames: [], devices: [], daily: [], snapshots: [], achievements: [], userData: [], connections: [], settings: {}, journal: [] };
 
 describe("usableCache", () => {
   const entry = { version: CACHE_VERSION, userId: "u1", savedAt: "2026-11-27T10:00:00Z", raw };

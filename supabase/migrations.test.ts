@@ -94,6 +94,29 @@ describe("migrations", () => {
   });
 });
 
+describe("game journal (0012)", () => {
+  it("lets the owner write entries, never empty, and keeps them from anyone else", async () => {
+    const written = await as("authenticated", owner, async () =>
+      (await db.query<{ body: string }>(
+        "insert into game_bibliothek.game_journal (game_id, entry_date, body) values ('aaaaaaaa-0000-0000-0000-000000000001', '2026-12-14', 'Endboss geschafft') returning body",
+      )).rows,
+    );
+    expect(written).toEqual([{ body: "Endboss geschafft" }]);
+    await expect(
+      as("authenticated", owner, () =>
+        db.query("insert into game_bibliothek.game_journal (game_id, entry_date, body) values ('aaaaaaaa-0000-0000-0000-000000000001', '2026-12-14', '   ')"),
+      ),
+    ).rejects.toThrow(/check constraint/);
+    const seen = await as("authenticated", stranger, async () => (await db.query("select 1 from game_bibliothek.game_journal")).rows.length);
+    expect(seen).toBe(0);
+    await expect(
+      as("authenticated", stranger, () =>
+        db.query("insert into game_bibliothek.game_journal (game_id, entry_date, body) values ('aaaaaaaa-0000-0000-0000-000000000001', '2026-12-14', 'fremd')"),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+});
+
 describe("rating and «Durchgespielt am»", () => {
   it("lets the owner save them, a rating only from 1 to 10", async () => {
     const saved = await as("authenticated", owner, async () =>

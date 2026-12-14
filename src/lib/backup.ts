@@ -8,6 +8,7 @@ import { fetchAll } from "@/data/persist";
 const ORDER: Record<BackupTable, string> = {
   games: "id",
   game_user_data: "game_id",
+  game_journal: "id",
   platform_games: "id",
   devices: "id",
   daily_playtime: "id",

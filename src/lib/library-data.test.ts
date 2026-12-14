@@ -12,6 +12,8 @@ import {
   loadRawData,
   loadRawParts,
   mergeGames,
+  addJournalEntry,
+  deleteJournalEntry,
   mergeUserData,
   saveSettings,
   saveUserData,
@@ -122,6 +124,19 @@ describe("actions", () => {
       [minecraft.id],
     );
     expect(row.rows[0]).toMatchObject({ status: "completed", rating: 9, completed_on: "2025-05-03", note: "Endlich geschafft" });
+  });
+
+  it("writes and deletes diary entries, and carries them along when games are merged", async () => {
+    const minecraft = await find("Minecraft");
+    const java = minecraft.entries.find((e) => e.platform === "manual")!;
+    const newId = await splitEntry(db, USER, java);
+    await addJournalEntry(db, USER, newId, "2026-12-14", "  Erste Nacht überlebt  ");
+    await expect(addJournalEntry(db, USER, newId, "2026-12-14", "   ")).rejects.toThrow(/leer/);
+    await mergeGames(db, minecraft.id, newId);
+    const journal = (await loadRawParts(db, ["journal"])).journal!;
+    expect(journal.map((j) => [j.game_id, j.entry_date, j.body])).toEqual([[minecraft.id, "2026-12-14", "Erste Nacht überlebt"]]);
+    await deleteJournalEntry(db, journal[0]!.id);
+    expect((await loadRawParts(db, ["journal"])).journal).toEqual([]);
   });
 
   it("deletes a manual entry and its now empty game, and nothing else", async () => {

@@ -14,6 +14,7 @@ import { Card, Notice } from "./ui";
 import { Achievements } from "./game-detail/Achievements";
 import { Entries } from "./game-detail/Entries";
 import { IgdbCard } from "./game-detail/IgdbCard";
+import { Journal } from "./game-detail/Journal";
 import { MyData } from "./game-detail/MyData";
 import { TimeToBeat } from "./game-detail/TimeToBeat";
 
@@ -156,9 +157,10 @@ export function GameDetail({ id }: { id: string }) {
             </Card>
 
             <MyData key={game.id} game={game} userId={userId} reload={() => reload(["userData"])} />
+            <Journal key={`journal-${game.id}`} game={game} raw={raw} userId={userId} reload={() => reload(["journal"])} />
             <Achievements game={game} raw={raw} />
-            <Entries game={game} games={library.games} userId={userId} reload={() => reload(["games", "platformGames", "snapshots", "userData"])} />
-            <IgdbCard game={game} reload={() => reload(["games", "platformGames", "userData"])} />
+            <Entries game={game} games={library.games} userId={userId} reload={() => reload(["games", "platformGames", "snapshots", "userData", "journal"])} />
+            <IgdbCard game={game} reload={() => reload(["games", "platformGames", "userData", "journal"])} />
           </>
         );
       }}

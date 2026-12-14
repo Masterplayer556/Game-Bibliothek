@@ -20,6 +20,7 @@ export const ALL_PARTS: readonly RawPart[] = [
   "userData",
   "connections",
   "settings",
+  "journal",
 ];
 
 /**
@@ -55,6 +56,7 @@ export async function loadRawParts(db: SupabaseClient, parts: readonly RawPart[]
         )
       ).map((a) => ({ ...a, rarity_percent: a.rarity_percent == null ? null : Number(a.rarity_percent) })),
     userData: () => all("game_user_data", USER_DATA_COLUMNS, "game_id"),
+    journal: () => all("game_journal", "id, game_id, entry_date, body", "id"),
     connections: () =>
       all(
         "platform_connections",
@@ -132,6 +134,19 @@ export async function saveUserData(
   check(error);
 }
 
+/** Adds a «Spieltagebuch» entry. */
+export async function addJournalEntry(db: SupabaseClient, userId: string, gameId: string, date: LocalDate, body: string): Promise<void> {
+  const text = body.trim();
+  if (!text) throw new Error("Der Eintrag ist leer.");
+  const { error } = await db.from("game_journal").insert({ user_id: userId, game_id: gameId, entry_date: date, body: text.slice(0, 2000) });
+  check(error);
+}
+
+export async function deleteJournalEntry(db: SupabaseClient, id: string): Promise<void> {
+  const { error } = await db.from("game_journal").delete().eq("id", id);
+  check(error);
+}
+
 export async function saveSettings(
   db: SupabaseClient,
   userId: string,
@@ -197,6 +212,9 @@ export async function mergeGames(db: SupabaseClient, targetGameId: string, sourc
   // Keep what was entered by hand for the other game (status, rating, «Durchgespielt am», note …): deleting
   // the game removes its game_user_data (on delete cascade). Fields the target already has win.
   await carryUserData(db, targetGameId, sourceGameId);
+  // The diary entries go along (they would be deleted with the game too).
+  const journal = await db.from("game_journal").update({ game_id: targetGameId }).eq("game_id", sourceGameId);
+  check(journal.error);
   const removed = await db.from("games").delete().eq("id", sourceGameId);
   check(removed.error);
   await recomputeDerivedTotals(db, [targetGameId]);

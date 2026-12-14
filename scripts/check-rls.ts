@@ -14,6 +14,7 @@ const TABLES = [
   "daily_playtime",
   "achievements",
   "game_user_data",
+  "game_journal",
   "platform_connections",
   "platform_credentials",
   "sync_runs",

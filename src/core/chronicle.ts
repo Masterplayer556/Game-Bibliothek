@@ -13,13 +13,14 @@
 //                days had begun, otherwise the date would only be the start of tracking)
 //   tracking   – the day a platform's day-by-day data starts
 //   finished   – «Durchgespielt am», as entered under «Meine Angaben»
+//   journal    – a «Spieltagebuch» entry, written by hand on the game page
 import { achievementKey } from "./achievements";
 import { NINTENDO_IMPORT_ID } from "./nintendo/import";
 import { undatedTime, type AchievementRow, type GameDay, type Library, type LibraryGame, type RawData } from "./library";
 import { toLocalDate } from "./time";
 import type { DeviceKind, LocalDate, PlatformId } from "./types";
 
-export type ChronicleKind = "start" | "milestone" | "complete" | "platinum" | "finished" | "rare" | "device" | "tracking";
+export type ChronicleKind = "start" | "milestone" | "complete" | "platinum" | "finished" | "journal" | "rare" | "device" | "tracking";
 
 export interface ChronicleEvent {
   id: string;
@@ -33,6 +34,8 @@ export interface ChronicleEvent {
   /** complete: how many achievements. */
   count?: number;
   achievement?: { name: string; rarityPercent: number | null; iconUrl: string | null };
+  /** journal: what I wrote. */
+  text?: string;
   /** The day that decided it was partly estimated. */
   estimated?: boolean;
 }
@@ -41,7 +44,7 @@ export interface ChronicleEvent {
 export const MILESTONE_HOURS = [10, 25, 50, 100, 250, 500, 1000, 2000] as const;
 
 /** Order of events on the same day: the big ones first. */
-const KIND_ORDER: ChronicleKind[] = ["finished", "platinum", "complete", "milestone", "rare", "start", "device", "tracking"];
+const KIND_ORDER: ChronicleKind[] = ["finished", "platinum", "complete", "milestone", "journal", "rare", "start", "device", "tracking"];
 
 /**
  * How a platform entry with playtime started, as far as the data tells:
@@ -161,7 +164,7 @@ export function startedGames(library: Library, raw: Pick<RawData, "daily" | "sna
 
 export function buildChronicle(
   library: Library,
-  raw: Pick<RawData, "achievements" | "daily" | "snapshots">,
+  raw: Pick<RawData, "achievements" | "daily" | "snapshots" | "journal">,
   options: { isRare: (percent: number | null) => boolean },
 ): ChronicleEvent[] {
   const achievements = raw.achievements;
@@ -180,6 +183,11 @@ export function buildChronicle(
     const list = daysByGame.get(d.gameId);
     if (list) list.push(d);
     else daysByGame.set(d.gameId, [d]);
+  }
+
+  for (const entry of raw.journal ?? []) {
+    if (!visibleIds.has(entry.game_id)) continue;
+    events.push({ id: `journal-${entry.id}`, kind: "journal", date: entry.entry_date, gameId: entry.game_id, text: entry.body });
   }
 
   for (const game of visible) {

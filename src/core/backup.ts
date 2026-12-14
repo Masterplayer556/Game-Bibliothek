@@ -9,6 +9,7 @@ import { toLocalDate } from "./time";
 export const BACKUP_TABLES = [
   "games",
   "game_user_data",
+  "game_journal",
   "platform_games",
   "devices",
   "daily_playtime",

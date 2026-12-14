@@ -279,6 +279,9 @@ async function mergeByProviderId(
           .eq("game_id", target!.id);
         fail(filled.error);
       }
+      // The diary entries go along (deleting the game would delete them).
+      const journal = await db.from("game_journal").update({ game_id: target!.id }).eq("game_id", other.id).eq("user_id", userId);
+      fail(journal.error);
       touched.add(target!.id);
       const removed = await db.from("games").delete().eq("id", other.id).eq("user_id", userId);
       fail(removed.error);

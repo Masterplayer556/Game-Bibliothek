@@ -100,6 +100,14 @@ export interface ConnectionRow {
   details: Record<string, unknown> | null;
 }
 
+/** One «Spieltagebuch» entry. */
+export interface JournalRow {
+  id: string;
+  game_id: string;
+  entry_date: LocalDate;
+  body: string;
+}
+
 export interface RawData {
   games: GameRow[];
   platformGames: PlatformGameRow[];
@@ -110,4 +118,6 @@ export interface RawData {
   userData: UserDataRow[];
   connections: ConnectionRow[];
   settings: Record<string, unknown>;
+  /** «Spieltagebuch»; missing in copies cached before it existed. */
+  journal?: JournalRow[];
 }
