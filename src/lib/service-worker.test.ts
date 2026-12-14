@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 interface Sandbox {
   strategyFor: (request: { method: string; url: string; mode?: string }, scope: string) => string | null;
   staticAssetsIn: (html: string, pageUrl: string) => string[];
+  chunksInScript: (js: string, scope: string) => string[];
   keyOf: (url: string) => string;
 }
 
@@ -27,6 +28,11 @@ describe("service worker", () => {
     expect(sw.strategyFor({ method: "POST", url: `${SCOPE}x` }, SCOPE)).toBeNull();
     expect(sw.strategyFor({ method: "GET", url: "https://abc.supabase.co/rest/v1/games" }, SCOPE)).toBeNull();
     expect(sw.strategyFor({ method: "GET", url: "https://example.github.io/other-app/" }, SCOPE)).toBeNull();
+  });
+
+  it("finds chunks a script loads later (charts via dynamic import)", () => {
+    const js = `t.v(e=>Promise.all(["static/chunks/1310e0z-_vkdd.js"].map(e=>t.l(e))));x("static/chunks/a b.css")`;
+    expect(sw.chunksInScript(js, SCOPE)).toEqual([`${SCOPE}_next/static/chunks/1310e0z-_vkdd.js`]);
   });
 
   it("finds the hashed files of a page, also inside the inline payload", () => {
