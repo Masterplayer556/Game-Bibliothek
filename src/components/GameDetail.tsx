@@ -54,7 +54,7 @@ export function GameDetail({ id }: { id: string }) {
                     <span className="sr-only">Signatur </span>
                     {shelfMark(game)}
                   </span>
-                  <h2 className="font-display text-[1.6rem] font-extrabold leading-[1.05] tracking-tight sm:text-4xl">
+                  <h2 className="font-display text-[1.6rem] font-extrabold leading-[1.05] tracking-tight wrap-anywhere sm:text-4xl">
                     {game.favorite ? <span className="sr-only">Favorit: </span> : null}
                     {game.title}
                   </h2>
