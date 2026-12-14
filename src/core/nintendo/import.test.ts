@@ -132,6 +132,16 @@ describe("combineImports", () => {
     expect(problems).toEqual([{ line: 3, message: "Datum nicht lesbar: «gestern».", file: "b.csv" }]);
   });
 
+  it("counts a day once when one file has no console column and the other names the console", () => {
+    const a = parseImportCsv("Spiel;Datum;Dauer\nMario Kart 8;17.02.2025;1 Std. 15 Min.\n", TODAY);
+    const b = parseImportCsv("Spiel;Datum;Dauer;Gerät\nMario Kart 8;17.02.2025;1 Std. 15 Min.;Switch 1\n", TODAY);
+    const { rows } = combineImports([
+      { name: "a.csv", result: a },
+      { name: "b.csv", result: b },
+    ]);
+    expect(rows.map((r) => [r.title, r.minutes, r.device])).toEqual([["Mario Kart 8", 75, "switch1"]]);
+  });
+
   it("changes nothing for a single file", () => {
     const a = parseImportCsv("Miitopia;01.05.2024;30 Min.", TODAY);
     expect(combineImports([{ name: "a.csv", result: a }]).rows).toEqual(a.rows);
