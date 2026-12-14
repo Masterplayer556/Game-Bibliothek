@@ -6,6 +6,7 @@
 //
 // Options used by the workflow: --run-id=<sync_runs.id> --trigger=schedule|manual
 import { parseArgs } from "node:util";
+import { withTimeout } from "../src/core/fetch-timeout";
 import { consoleLogger, loadLocalEnv } from "./env";
 import { markKnownApps } from "./mark-apps";
 import { runMetadataProviders } from "./metadata/run";
@@ -13,6 +14,9 @@ import { adapters, metadataProviders } from "./registry";
 import { overallStatus, runAdapters } from "./runner";
 import { createServiceClient, failRunEarly, resolveUserId, SupabaseSyncStore } from "./store";
 import type { RunMode } from "./types";
+
+// Steam, Nintendo, IGDB and the PSN library all use the global fetch: none may hang forever.
+globalThis.fetch = withTimeout(globalThis.fetch.bind(globalThis));
 
 // The options come from workflow inputs. Their shape is checked before they are used or
 // echoed into the (public) log.
