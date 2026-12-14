@@ -7,6 +7,7 @@ import { normalizeTitle } from "@/core/normalize-title";
 import { mergeUserData, USER_DATA_COLUMNS } from "@/core/user-data";
 import type { DeviceKind, GameStatus, LocalDate } from "@/core/types";
 import { fetchAll, persistBatch, recomputeDailyTotals } from "@/data/persist";
+import { applyDelta, deltaSince, type Versioned } from "./delta";
 
 export type RawPart = Exclude<keyof RawData, never>;
 
@@ -27,7 +28,12 @@ export const ALL_PARTS: readonly RawPart[] = [
  * Reads the given tables only (all by default). A change reloads what it touched, not the
  * whole library: saving a note reads one table instead of nine.
  */
-export async function loadRawParts(db: SupabaseClient, parts: readonly RawPart[] = ALL_PARTS): Promise<Partial<RawData>> {
+export async function loadRawParts(
+  db: SupabaseClient,
+  parts: readonly RawPart[] = ALL_PARTS,
+  /** What is shown already: the big tables are then read only where rows changed. */
+  previous?: Partial<RawData> | null,
+): Promise<Partial<RawData>> {
   // Column lists are dynamic strings, so the client cannot infer row types: cast once here.
   const all = <T>(table: string, columns: string, order = "id") =>
     fetchAll<T>(
@@ -38,6 +44,27 @@ export async function loadRawParts(db: SupabaseClient, parts: readonly RawPart[]
         }>,
     );
 
+  const changedSince = <T>(table: string, columns: string, since: string) =>
+    fetchAll<T>(
+      (from, to) =>
+        db.from(table).select(columns).gte("updated_at", since).order("id").range(from, to) as unknown as PromiseLike<{
+          data: T[] | null;
+          error: { message: string } | null;
+        }>,
+    );
+  // Only the changed rows and the list of ids; everything when that does not add up.
+  const delta = async <T extends Versioned>(table: string, columns: string, known: readonly unknown[] | undefined): Promise<T[]> => {
+    const since = deltaSince(known);
+    if (since) {
+      const [ids, changed] = await Promise.all([all<{ id: number }>(table, "id"), changedSince<T>(table, columns, since)]);
+      const rows = applyDelta(known as T[], changed, ids.map((r) => r.id));
+      if (rows) return rows;
+    }
+    return all<T>(table, columns);
+  };
+  type Achievement = RawData["achievements"][number] & Versioned;
+  type Daily = RawData["daily"][number] & Versioned;
+
   const loaders: { [K in RawPart]: () => Promise<RawData[K]> } = {
     games: () => all("games", "id, title, cover_url, genres, release_year, igdb_id, time_to_beat"),
     platformGames: () =>
@@ -46,13 +73,14 @@ export async function loadRawParts(db: SupabaseClient, parts: readonly RawPart[]
         "id, game_id, platform, source, external_id, title, cover_url, device_kind, owned, first_played_at, last_played_at, total_playtime_minutes, achievements_unlocked, achievements_total",
       ),
     devices: () => all("devices", "id, platform, kind, label"),
-    daily: () => all("daily_playtime", "platform_game_id, device_id, play_date, minutes, source, estimated"),
+    daily: () => delta<Daily>("daily_playtime", "id, updated_at, platform_game_id, device_id, play_date, minutes, source, estimated", previous?.daily),
     snapshots: () => all("playtime_snapshots", "platform_game_id, taken_at, total_minutes, last_played_at"),
     achievements: async () =>
       (
-        await all<RawData["achievements"][number]>(
+        await delta<Achievement>(
           "achievements",
-          "platform_game_id, external_id, name, description, icon_url, unlocked_at, rarity_percent, tier, hidden",
+          "id, updated_at, platform_game_id, external_id, name, description, icon_url, unlocked_at, rarity_percent, tier, hidden",
+          previous?.achievements,
         )
       ).map((a) => ({ ...a, rarity_percent: a.rarity_percent == null ? null : Number(a.rarity_percent) })),
     userData: () => all("game_user_data", USER_DATA_COLUMNS, "game_id"),
@@ -101,8 +129,9 @@ export class ReloadOrder {
 }
 
 /** Everything the app shows, as stored (shared trophy lists not yet joined, see the provider). */
-export async function loadRawData(db: SupabaseClient): Promise<RawData> {
-  return (await loadRawParts(db)) as RawData;
+/** Everything; with `previous` (what is shown) the big tables are read only where they changed. */
+export async function loadRawData(db: SupabaseClient, previous?: Partial<RawData> | null): Promise<RawData> {
+  return (await loadRawParts(db, ALL_PARTS, previous)) as RawData;
 }
 
 function check(error: { message: string } | null): void {

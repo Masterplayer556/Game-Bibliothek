@@ -54,6 +54,56 @@ describe("loadRawData", () => {
     expect(queried.sort()).toEqual(["app_settings", "game_user_data"]);
     expect(part.settings).toEqual({});
   });
+
+  it("reads only changed achievements and days when it knows the shown data, and ends up the same", async () => {
+    const before = await loadRawData(db);
+    // Rows the shown copy already has are older than the margin.
+    for (const table of ["achievements", "daily_playtime"]) {
+      // (the trigger would set the time to now)
+      await pg.query(`alter table game_bibliothek.${table} disable trigger set_updated_at`);
+      await pg.query(`update game_bibliothek.${table} set updated_at = now() - interval '3 hours' - id * interval '1 hour'`);
+      await pg.query(`alter table game_bibliothek.${table} enable trigger set_updated_at`);
+    }
+    const known = await loadRawData(db);
+    // Meanwhile: one achievement unlocked, one day removed, one day changed.
+    const ach = known.achievements[5]!;
+    await pg.query("update game_bibliothek.achievements set unlocked_at = '2026-12-14T10:00:00Z' where id = $1", [ach.id]);
+    await pg.query("delete from game_bibliothek.daily_playtime where id = $1", [known.daily[0]!.id]);
+    await pg.query("update game_bibliothek.daily_playtime set minutes = minutes + 7 where id = $1", [known.daily[1]!.id]);
+
+    const rows: Record<string, number> = {};
+    const counting = {
+      from: (table: string) => {
+        const query = db.from(table);
+        return new Proxy(query, {
+          get(target, key, receiver) {
+            const value = Reflect.get(target, key, receiver);
+            if (key !== "select" || typeof value !== "function") return value;
+            return (...args: unknown[]) => {
+              const builder = (value as (...a: unknown[]) => PromiseLike<{ data: unknown[] | null }>).apply(target, args);
+              const then = builder.then.bind(builder);
+              (builder as { then: unknown }).then = (ok: (r: { data: unknown[] | null }) => unknown, bad: unknown) =>
+                then((r) => {
+                  if (String(args[0]).includes("updated_at")) rows[table] = (rows[table] ?? 0) + (r.data?.length ?? 0);
+                  return ok(r);
+                }, bad as never);
+              return builder;
+            };
+          },
+        });
+      },
+    } as unknown as SupabaseClient;
+
+    const fresh = await loadRawData(counting, known);
+    const full = await loadRawData(db);
+    expect(fresh.achievements).toEqual(full.achievements);
+    expect(fresh.daily).toEqual(full.daily);
+    expect(fresh.daily).toHaveLength(known.daily.length - 1);
+    // Only the changed rows (and the few of the last hour before) came again, not the whole tables.
+    expect(rows.achievements).toBeLessThan(5);
+    expect(rows.daily_playtime).toBeLessThan(5);
+    expect(before.achievements.length).toBe(full.achievements.length);
+  });
 });
 
 describe("actions", () => {

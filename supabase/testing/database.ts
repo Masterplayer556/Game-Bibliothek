@@ -44,7 +44,7 @@ export async function createTestDatabase(): Promise<PGlite> {
   return db;
 }
 
-type Filter = { column: string; op: "eq" | "in" | "lt"; value: unknown };
+type Filter = { column: string; op: "eq" | "in" | "lt" | "gte"; value: unknown };
 type Result = { data: unknown; error: { message: string; code?: string } | null; count?: number | null };
 
 function encode(value: unknown): unknown {
@@ -116,6 +116,10 @@ class Query implements PromiseLike<Result> {
     this.filters.push({ column, op: "lt", value });
     return this;
   }
+  gte(column: string, value: unknown) {
+    this.filters.push({ column, op: "gte", value });
+    return this;
+  }
   order(column: string) {
     this.orderBy = column;
     return this;
@@ -139,6 +143,7 @@ class Query implements PromiseLike<Result> {
       params.push(f.value);
       if (f.op === "eq") return `${f.column} = $${params.length}`;
       if (f.op === "lt") return `${f.column} < $${params.length}`;
+      if (f.op === "gte") return `${f.column} >= $${params.length}`;
       return `${f.column}::text = any($${params.length}::text[])`;
     });
     return ` where ${parts.join(" and ")}`;

@@ -38,6 +38,9 @@ export interface DeviceRow {
 }
 
 export interface DailyPlaytimeRow {
+  /** Row id and last change: only used to read changes again («nur Änderungen laden»). */
+  id?: number;
+  updated_at?: string;
   platform_game_id: string;
   device_id: string;
   play_date: LocalDate;
@@ -54,6 +57,9 @@ export interface SnapshotRow {
 }
 
 export interface AchievementRow {
+  /** Row id and last change: only used to read changes again («nur Änderungen laden»). */
+  id?: number;
+  updated_at?: string;
   platform_game_id: string;
   external_id: string;
   name: string;
