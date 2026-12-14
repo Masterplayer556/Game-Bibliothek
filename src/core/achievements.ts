@@ -23,6 +23,8 @@ export interface MergedAchievement {
   unlockedAt: string | null;
   /** Lowest share of players (rarest platform), if known. */
   rarityPercent: number | null;
+  /** Hidden on any platform (secret trophy) */
+  hidden: boolean;
 }
 
 export interface ProgressRow {
@@ -99,6 +101,7 @@ export function mergeAchievements(
       unlockedOn: unlocked.map((t) => t.platform),
       unlockedAt: unlocked.reduce<string | null>((min, t) => (!min || t.row.unlocked_at! < min ? t.row.unlocked_at! : min), null),
       rarityPercent: rarities.length > 0 ? Math.min(...rarities) : null,
+      hidden: twins.some((t) => t.row.hidden === true),
     };
   });
 }

@@ -111,6 +111,13 @@ describe("mergeAchievements", () => {
     expect(merged[0]!.rarityPercent).toBe(35);
   });
 
+  it("marks an achievement hidden when any platform hides it (secret trophies)", () => {
+    const rows = [{ ...HK[1]!, hidden: true }, HK[4]!];
+    const merged = mergeAchievements(rows, platformOf);
+    expect(merged.map((m) => m.hidden)).toEqual([true]);
+    expect(mergeAchievements([HK[0]!], platformOf)[0]!.hidden).toBe(false);
+  });
+
   it("never joins two achievements of the same platform", () => {
     const twins = [ach("hk-psn", 1, "Grimm", null), ach("hk-psn", 2, "Grimm", null), ach("hk-steam", 1, "Grimm", null)];
     expect(mergeAchievements(twins, platformOf).map((m) => m.platforms)).toEqual([["psn", "steam"], ["psn"]]);

@@ -6,7 +6,7 @@ import type { RawData } from "@/core/library";
 import { ALL_PARTS } from "./library-data";
 
 /** Raised when RawData changes shape, so an old entry is never read as the new one. */
-export const CACHE_VERSION = 2;
+export const CACHE_VERSION = 3; // 3: achievements carry «hidden»
 const DB_NAME = "game-bibliothek";
 const STORE = "cache";
 const KEY = "library";

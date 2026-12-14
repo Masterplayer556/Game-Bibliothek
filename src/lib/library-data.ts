@@ -50,7 +50,7 @@ export async function loadRawParts(db: SupabaseClient, parts: readonly RawPart[]
       (
         await all<RawData["achievements"][number]>(
           "achievements",
-          "platform_game_id, external_id, name, description, icon_url, unlocked_at, rarity_percent, tier",
+          "platform_game_id, external_id, name, description, icon_url, unlocked_at, rarity_percent, tier, hidden",
         )
       ).map((a) => ({ ...a, rarity_percent: a.rarity_percent == null ? null : Number(a.rarity_percent) })),
     userData: () => all("game_user_data", "game_id, status, favorite, note, hide_from_pile, hidden, rating, completed_on", "game_id"),

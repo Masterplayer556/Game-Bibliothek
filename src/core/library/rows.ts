@@ -62,6 +62,8 @@ export interface AchievementRow {
   unlocked_at: string | null;
   rarity_percent: number | null;
   tier: string | null;
+  /** Hidden («secret») trophy or achievement: its name and text are spoilers until it is unlocked */
+  hidden?: boolean | null;
 }
 
 export interface UserDataRow {
