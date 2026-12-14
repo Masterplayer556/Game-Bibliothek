@@ -205,19 +205,33 @@ export async function persistBatch(
   // The new totals and «last played» are written only after their snapshots (step 4): the
   // next run compares with the stored values, so if saving a snapshot fails, the change is
   // still seen then.
+  // An entry that exists keeps the game it is linked to: the app may split or merge it while
+  // this sync runs, and the link read in step 2 would undo that. Only new entries send game_id,
+  // and they go in their own requests (one request must name the same columns in every row).
+  const upsertGroups = <R extends { external_id: string; game_id?: string }>(rows: readonly R[]): R[][] => {
+    const fresh = rows.filter((row) => !existingByExternalId.has(row.external_id));
+    const known = rows
+      .filter((row) => existingByExternalId.has(row.external_id))
+      .map((row) => {
+        const rest = { ...row };
+        delete rest.game_id;
+        return rest;
+      });
+    return [...chunks(fresh), ...chunks(known)];
+  };
   const storedTotal = (row: (typeof platformRows)[number]) =>
     existingByExternalId.get(row.external_id)?.total_playtime_minutes ?? 0;
   const storedLastPlayed = (row: (typeof platformRows)[number]) =>
     existingByExternalId.has(row.external_id)
       ? (existingByExternalId.get(row.external_id)!.last_played_at ?? null)
       : row.last_played_at;
-  for (const part of chunks(rowsToWrite)) {
-    const { error } = await db
-      .from("platform_games")
-      .upsert(
-        part.map((row) => ({ ...row, total_playtime_minutes: storedTotal(row), last_played_at: storedLastPlayed(row) })),
-        { onConflict: "user_id,platform,external_id" },
-      );
+  const withStoredTotals = rowsToWrite.map((row) => ({
+    ...row,
+    total_playtime_minutes: storedTotal(row),
+    last_played_at: storedLastPlayed(row),
+  }));
+  for (const part of upsertGroups(withStoredTotals)) {
+    const { error } = await db.from("platform_games").upsert(part, { onConflict: "user_id,platform,external_id" });
     fail("platform games", error);
   }
   summary.games = platformRows.length;
@@ -274,7 +288,7 @@ export async function persistBatch(
   const changedTotals = rowsToWrite.filter(
     (row) => row.total_playtime_minutes !== storedTotal(row) || row.last_played_at !== storedLastPlayed(row),
   );
-  for (const part of chunks(changedTotals)) {
+  for (const part of upsertGroups(changedTotals)) {
     const { error } = await db
       .from("platform_games")
       .upsert(part, { onConflict: "user_id,platform,external_id" });
