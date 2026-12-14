@@ -162,6 +162,8 @@ describe("time to beat", () => {
       time: { hastily: 600, normally: 721, completely: null, count: 12 },
     });
     expect(parseTimeToBeat({ game_id: 7, count: 3 })).toBeNull();
+    // 20 s rounds to 0 minutes: dropped instead of dividing by zero later
+    expect(parseTimeToBeat({ game_id: 7, hastily: 20, normally: 300, count: 1 })).toBeNull();
     expect(parseTimeToBeat({ hastily: 100 })).toBeNull();
     expect(parseTimeToBeat("x")).toBeNull();
   });

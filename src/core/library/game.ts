@@ -53,6 +53,9 @@ export interface TimeToBeatSummary {
   progress: number;
 }
 
+/** Shorter answers are typos or jokes, and 0 minutes would break every comparison. */
+export const MIN_TIME_TO_BEAT_MINUTES = 10;
+
 type Times = Pick<NonNullable<LibraryGame["timeToBeat"]>, TimeToBeatKind>;
 
 /**
@@ -61,7 +64,11 @@ type Times = Pick<NonNullable<LibraryGame["timeToBeat"]>, TimeToBeatKind>;
  * wins; without it, everything wins), never shown.
  */
 function plausibleTimes(t: Times): Times {
-  const { hastily, normally, completely } = t;
+  // Rows saved before the sync dropped tiny answers can still hold 0 minutes.
+  const real = (v: number | null | undefined) => (v != null && v >= MIN_TIME_TO_BEAT_MINUTES ? v : null);
+  const hastily = real(t.hastily);
+  const normally = real(t.normally);
+  const completely = real(t.completely);
   if (normally != null) {
     return {
       hastily: hastily != null && hastily <= normally ? hastily : null,
