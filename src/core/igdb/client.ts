@@ -196,10 +196,10 @@ async function post(session: IgdbSession, path: string, body: string, retryWaitM
 /** A batch of searches stopped part-way: `partial` holds the answers that did come. */
 export class IgdbPartialError extends IgdbError {
   constructor(
-    readonly cause: IgdbError,
+    stopped: IgdbError,
     readonly partial: Map<string, IgdbGame[]>,
   ) {
-    super(cause.status, cause.message);
+    super(stopped.status, stopped.message);
     this.name = "IgdbPartialError";
   }
 }

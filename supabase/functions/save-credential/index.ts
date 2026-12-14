@@ -6,6 +6,7 @@
 // Output: { ok: true } or { error }
 import { encryptSecret } from "../_shared/crypto.ts";
 import { authorize, reply } from "../_common/http.ts";
+import { openRunId } from "../_common/runs.ts";
 
 /** What may be stored, and how a valid value looks. */
 const ALLOWED: Record<string, Record<string, { pattern: RegExp; message: string }>> = {
@@ -40,6 +41,13 @@ Deno.serve(async (request: Request) => {
   if (!rule) return reply(400, { error: "Dieser Wert kann hier nicht gespeichert werden." });
   const value = typeof body.value === "string" ? extract(body.value) : "";
   if (!rule.pattern.test(value)) return reply(400, { error: rule.message });
+
+  // A running sync saves the login it started with at its end and would undo the new one.
+  const busy = await openRunId(caller.admin, caller.userId);
+  if (busy === "error") return reply(500, { error: "Der Sync-Status ist nicht lesbar." });
+  if (busy) {
+    return reply(409, { error: "Gerade läuft ein Sync. Bitte warten, bis er fertig ist, und dann nochmals speichern." });
+  }
 
   const saved = await caller.admin.from("platform_credentials").upsert(
     {
