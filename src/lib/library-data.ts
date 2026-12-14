@@ -2,7 +2,7 @@
 // The data of one person fits comfortably in the browser; all statistics are computed there.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ADAPTER_CATALOG } from "@/core/adapter-catalog";
-import type { RawData, UserDataRow } from "@/core/library";
+import type { AcquiredVia, RawData, UserDataRow } from "@/core/library";
 import { normalizeTitle } from "@/core/normalize-title";
 import { mergeUserData, USER_DATA_COLUMNS } from "@/core/user-data";
 import type { DeviceKind, GameStatus, LocalDate } from "@/core/types";
@@ -54,7 +54,7 @@ export async function loadRawParts(db: SupabaseClient, parts: readonly RawPart[]
           "platform_game_id, external_id, name, description, icon_url, unlocked_at, rarity_percent, tier, hidden",
         )
       ).map((a) => ({ ...a, rarity_percent: a.rarity_percent == null ? null : Number(a.rarity_percent) })),
-    userData: () => all("game_user_data", "game_id, status, favorite, note, hide_from_pile, hidden, rating, completed_on", "game_id"),
+    userData: () => all("game_user_data", USER_DATA_COLUMNS, "game_id"),
     connections: () =>
       all(
         "platform_connections",
@@ -115,6 +115,8 @@ export interface UserDataPatch {
   hidden?: boolean;
   rating?: number | null;
   completed_on?: LocalDate | null;
+  price_chf?: number | null;
+  acquired_via?: AcquiredVia | null;
 }
 
 export async function saveUserData(

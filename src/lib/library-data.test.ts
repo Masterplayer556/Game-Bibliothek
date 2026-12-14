@@ -57,7 +57,7 @@ describe("loadRawData", () => {
 describe("actions", () => {
   it("saves my own data and settings", async () => {
     const game = await find("Cuphead");
-    const current = { status: null, favorite: false, note: null, hide_from_pile: false, hidden: false, rating: null, completed_on: null };
+    const current = { status: null, favorite: false, note: null, hide_from_pile: false, hidden: false, rating: null, completed_on: null, price_chf: null, acquired_via: null };
     await saveUserData(db, USER, game.id, current, { status: "completed", note: "Alle Bosse" });
     await saveUserData(db, USER, game.id, { ...current, status: "completed", note: "Alle Bosse" }, { favorite: true });
     const after = await find("Cuphead");
@@ -65,6 +65,9 @@ describe("actions", () => {
     await saveUserData(db, USER, game.id, { ...current, status: "completed", note: "Alle Bosse", favorite: true }, { rating: 4, completed_on: "2026-11-20" });
     const rated = await find("Cuphead");
     expect([rated.rating, rated.completedOn, rated.note]).toEqual([4, "2026-11-20", "Alle Bosse"]);
+    await saveUserData(db, USER, game.id, { ...current, status: "completed", note: "Alle Bosse", favorite: true }, { price_chf: 19.9, acquired_via: "bought" });
+    const priced = await find("Cuphead");
+    expect([priced.priceChf, priced.acquiredVia, priced.status]).toEqual([19.9, "bought", "completed"]);
 
     await saveSettings(db, USER, { rareLimit: "5" });
     expect((await loadRawData(db)).settings).toEqual({ rareLimit: "5" });
@@ -140,7 +143,7 @@ describe("actions", () => {
 });
 
 describe("mergeUserData", () => {
-  const base = { status: null, favorite: false, note: null, hide_from_pile: false, hidden: false, rating: null, completed_on: null };
+  const base = { status: null, favorite: false, note: null, hide_from_pile: false, hidden: false, rating: null, completed_on: null, price_chf: null, acquired_via: null };
   it("keeps the target's entries and fills gaps from the other game", () => {
     expect(
       mergeUserData({ ...base, status: "playing", rating: 7 }, { ...base, status: "completed", rating: 9, completed_on: "2025-05-03", favorite: true }),

@@ -3,7 +3,7 @@ import { addStartingBaselines, buildPlayedDays, type PlayedDay, type PlaytimeWar
 import { toLocalDate } from "../time";
 import type { DeviceKind, GameStatus, LocalDate, PlatformId } from "../types";
 import type { TimeToBeat } from "../igdb/time-to-beat";
-import type { PlatformGameRow, RawData } from "./rows";
+import type { AcquiredVia, PlatformGameRow, RawData } from "./rows";
 import { gameVersion, type GameVersion } from "./versions";
 
 export interface PlatformEntry {
@@ -55,6 +55,10 @@ export interface LibraryGame {
   rating: number | null;
   /** The day I finished it («Durchgespielt am»). */
   completedOn: LocalDate | null;
+  /** Price paid in CHF; null = not entered. */
+  priceChf: number | null;
+  /** How I got it (bought, gift, subscription, free); null = not entered. */
+  acquiredVia: AcquiredVia | null;
 }
 
 /** One played day of one game, with everything needed to group it. */
@@ -191,6 +195,9 @@ export function buildLibrary(raw: RawData): Library {
       hidden: user?.hidden ?? false,
       rating: user?.rating ?? null,
       completedOn: user?.completed_on ?? null,
+      // numeric comes as a string from some clients: read it as a number
+      priceChf: user?.price_chf != null && Number.isFinite(Number(user.price_chf)) ? Number(user.price_chf) : null,
+      acquiredVia: user?.acquired_via ?? null,
     });
   }
   const byId = new Map(games.map((g) => [g.id, g]));

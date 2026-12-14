@@ -111,6 +111,21 @@ describe("rating and «Durchgespielt am»", () => {
     expect(ten).toEqual([{ rating: 10 }]);
   });
 
+  it("stores a price and how the game was got (0011), nothing negative or made up", async () => {
+    const saved = await as("authenticated", owner, async () =>
+      (await db.query<{ price_chf: string; acquired_via: string }>(
+        "update game_bibliothek.game_user_data set price_chf = 59.90, acquired_via = 'bought' returning price_chf::text, acquired_via",
+      )).rows,
+    );
+    expect(saved).toEqual([{ price_chf: "59.90", acquired_via: "bought" }]);
+    await expect(as("authenticated", owner, () => db.query("update game_bibliothek.game_user_data set price_chf = -1"))).rejects.toThrow(
+      /check constraint/,
+    );
+    await expect(
+      as("authenticated", owner, () => db.query("update game_bibliothek.game_user_data set acquired_via = 'stolen'")),
+    ).rejects.toThrow(/check constraint/);
+  });
+
   it("knows the status «Post-Game», but no made-up status", async () => {
     const saved = await as("authenticated", owner, async () =>
       (await db.query<{ status: string }>("update game_bibliothek.game_user_data set status = 'postgame' returning status")).rows,

@@ -37,13 +37,13 @@ describe("CSV", () => {
         { id: "e", game_id: "g", platform: "steam", source: "steam", external_id: "1", title: "Hollow Knight", cover_url: null, device_kind: "pc", owned: true, first_played_at: null, last_played_at: "2026-11-01T20:00:00Z", total_playtime_minutes: 90, achievements_unlocked: 3, achievements_total: 63 },
       ],
       devices: [], daily: [], snapshots: [], achievements: [],
-      userData: [{ game_id: "g", status: "completed", favorite: true, note: "Gut; schwer", hide_from_pile: false, hidden: false, rating: 5, completed_on: "2026-10-31" }],
+      userData: [{ game_id: "g", status: "completed", favorite: true, note: "Gut; schwer", hide_from_pile: false, hidden: false, rating: 5, completed_on: "2026-10-31", price_chf: 24.5, acquired_via: "bought" }],
       connections: [], settings: {},
     };
     const csv = libraryCsv(buildLibrary(raw).games);
     expect(csv.startsWith("﻿Titel;Plattformen;")).toBe(true);
     const lines = csv.slice(1).trim().split("\r\n");
     expect(lines).toHaveLength(2);
-    expect(lines[1]).toBe('Hollow Knight;Steam;1.5;2026-11-01;Durchgespielt;ja;5;2026-10-31;3;63;Indie, Action;2017;;"Gut; schwer"');
+    expect(lines[1]).toBe('Hollow Knight;Steam;1.5;2026-11-01;Durchgespielt;ja;5;2026-10-31;24.5;Gekauft;3;63;Indie, Action;2017;;"Gut; schwer"');
   });
 });

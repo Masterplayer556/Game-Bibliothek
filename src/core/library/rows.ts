@@ -77,7 +77,14 @@ export interface UserDataRow {
   rating: number | null;
   /** «Durchgespielt am». */
   completed_on: LocalDate | null;
+  /** Price paid in CHF; null = not entered. (Missing in copies cached before it existed.) */
+  price_chf?: number | null;
+  /** How I got the game; null = not entered. */
+  acquired_via?: AcquiredVia | null;
 }
+
+export const ACQUIRED_VIA = ["bought", "gift", "subscription", "free"] as const;
+export type AcquiredVia = (typeof ACQUIRED_VIA)[number];
 
 export interface ConnectionRow {
   adapter_id: string;

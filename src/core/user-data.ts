@@ -18,7 +18,9 @@ export function mergeUserData(target: UserDataFields | UserDataRow, source: User
     hidden: target.hidden && source.hidden,
     rating: target.rating ?? source.rating,
     completed_on: target.completed_on ?? source.completed_on,
+    price_chf: target.price_chf ?? source.price_chf ?? null,
+    acquired_via: target.acquired_via ?? source.acquired_via ?? null,
   };
 }
 
-export const USER_DATA_COLUMNS = "game_id, status, favorite, note, hide_from_pile, hidden, rating, completed_on";
+export const USER_DATA_COLUMNS = "game_id, status, favorite, note, hide_from_pile, hidden, rating, completed_on, price_chf, acquired_via";
