@@ -42,6 +42,8 @@ export function LibraryProvider({ session, children }: { session: Session; child
   const userId = session.user.id;
 
   const loadedAt = useRef(0);
+  /** Set from the sync hook below (it needs `reload`, so it comes after it). */
+  const syncFollowing = useRef<() => boolean>(() => false);
   // Answers can arrive out of order (a slow full reload after a quick one): only newer tables
   // are shown. `shownRef` mirrors `raw` so the decision is made outside the state updater.
   const order = useRef(new ReloadOrder());
@@ -94,9 +96,11 @@ export function LibraryProvider({ session, children }: { session: Session; child
         if (active) setError(errorMessage(e));
       },
     );
-    // A scheduled sync may have run while the app was in the background.
+    // A scheduled sync may have run while the app was in the background. Not while a run is
+    // followed: its check on return reloads everything once it is done (two full loads else).
     const onVisible = () => {
-      if (document.visibilityState === "visible" && Date.now() - loadedAt.current > RELOAD_ON_RETURN_AFTER_MS) void reload();
+      if (document.visibilityState !== "visible" || syncFollowing.current()) return;
+      if (Date.now() - loadedAt.current > RELOAD_ON_RETURN_AFTER_MS) void reload();
     };
     // Back online: read again (the cached copy or an old state is on screen).
     const onOnline = () => void reload();
@@ -141,6 +145,9 @@ export function LibraryProvider({ session, children }: { session: Session; child
   }, [raw, cachedAt, userId]);
 
   const sync = useSyncRun(useCallback(() => void reload(), [reload]));
+  useEffect(() => {
+    syncFollowing.current = sync.isFollowing;
+  }, [sync.isFollowing]);
 
   // A trophy list shared by two versions counts once, and a PlayStation version never played
   // (only downloaded) is left out when another version was played. Done here, on the whole
