@@ -15,6 +15,14 @@ import { useAction } from "./use-action";
 export function MyData({ game, userId, reload }: { game: LibraryGame; userId: string; reload: () => Promise<void> }) {
   const { busy, error, run } = useAction(reload);
   const [note, setNote] = useState(game.note);
+  // Saved values that changed (after saving, or from another device): take them over – but never over
+  // a draft that is still being typed. (The card used to be rebuilt instead, which threw the draft away
+  // whenever the status or the day changed.)
+  const [savedNote, setSavedNote] = useState(game.note);
+  if (savedNote !== game.note) {
+    setSavedNote(game.note);
+    if (note === savedNote) setNote(game.note);
+  }
   const current = {
     status: game.status,
     favorite: game.favorite,
@@ -28,6 +36,11 @@ export function MyData({ game, userId, reload }: { game: LibraryGame; userId: st
   const today = toLocalDate(new Date());
   // The day is saved when the field is left: typing a date must not save half of it.
   const [completedOn, setCompletedOn] = useState(game.completedOn ?? "");
+  const [savedCompletedOn, setSavedCompletedOn] = useState(game.completedOn ?? "");
+  if (savedCompletedOn !== (game.completedOn ?? "")) {
+    setSavedCompletedOn(game.completedOn ?? "");
+    if (completedOn === savedCompletedOn) setCompletedOn(game.completedOn ?? "");
+  }
   const saveCompletedOn = () => {
     if (completedOn !== (game.completedOn ?? "")) void save({ completed_on: completedOn || null });
   };
