@@ -131,10 +131,24 @@ export function snapshotsToDays(snapshots: readonly SnapshotRow[]): {
   // Sessions reported without time (late bookings), and the snapshot before the first of them.
   let pending: PendingDay[] = [];
   let pendingFrom = 0;
+  // A brand-new game: the first snapshot is the starting value, but if it already reports a session with
+  // 0 minutes, that session's time follows later (late booking) – it belongs to the day it was played,
+  // not to the day the platform books it.
+  const first = sorted[0];
+  if (first && first.totalMinutes === 0 && first.lastPlayedAt && Date.parse(first.lastPlayedAt) <= Date.parse(first.takenAt)) {
+    pending = [{ platformGameId: first.platformGameId, date: toLocalDate(Date.parse(first.lastPlayedAt)), at: first.lastPlayedAt }];
+    pendingFrom = Date.parse(first.lastPlayedAt);
+  }
+  // The last snapshot before a drop of the total. A short drop (e.g. 0 from an unreadable value) followed by
+  // the old total again is a reading error, not a reset: the next difference counts from here, otherwise the
+  // whole lifetime would land on one day.
+  let beforeDrop: SnapshotRow | null = null;
 
   for (let i = 1; i < sorted.length; i++) {
-    const prev = sorted[i - 1]!;
+    let prev = sorted[i - 1]!;
     const cur = sorted[i]!;
+    if (beforeDrop && cur.totalMinutes >= beforeDrop.totalMinutes) prev = beforeDrop;
+    if (cur.totalMinutes >= prev.totalMinutes) beforeDrop = null;
     const delta = cur.totalMinutes - prev.totalMinutes;
     const prevTime = new Date(prev.takenAt).getTime();
     const curTime = new Date(cur.takenAt).getTime();
@@ -144,6 +158,7 @@ export function snapshotsToDays(snapshots: readonly SnapshotRow[]): {
       ? lastPlayed > new Date(prev.lastPlayedAt).getTime()
       : lastPlayed > prevTime;
     if (delta < 0) {
+      beforeDrop ??= prev;
       warnings.push({
         platformGameId: cur.platformGameId,
         kind: "negative_delta",
@@ -166,12 +181,15 @@ export function snapshotsToDays(snapshots: readonly SnapshotRow[]): {
       // it only just started (the old session was booked when the game was closed to start
       // it) and its own time follows later: it becomes the new pending day.
       const newer = newSession && lastPlayed <= curTime;
-      // One pending session whose start plus the booked minutes is the new «last played»: that
-      // is the end of the session (the platform reports the close), not a new one. Start and
-      // end are known, so the time goes exactly onto the days it was played.
-      const only = pending.length === 1 ? pending[0]! : null;
-      if (newer && only && Math.abs((lastPlayed - new Date(only.at).getTime()) / 60_000 - delta) <= SESSION_END_TOLERANCE_MIN) {
-        for (const part of splitByDays(delta, new Date(only.at).getTime(), lastPlayed)) {
+      // A pending session whose start plus the booked minutes is the new «last played»: that is the
+      // end of the session (the platform reports the close), not a new one. Start and end are known, so
+      // the time goes exactly onto the days it was played. Any other pending day (a game only opened
+      // briefly, or reported twice) gets nothing – it was this session that was booked.
+      const ended = newer
+        ? pending.find((p) => Math.abs((lastPlayed - new Date(p.at).getTime()) / 60_000 - delta) <= SESSION_END_TOLERANCE_MIN)
+        : undefined;
+      if (ended) {
+        for (const part of splitByDays(delta, new Date(ended.at).getTime(), lastPlayed)) {
           add(cur.platformGameId, part.date, part.minutes, false);
         }
         pending = [];
