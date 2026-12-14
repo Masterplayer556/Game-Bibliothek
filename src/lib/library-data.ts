@@ -2,7 +2,7 @@
 // The data of one person fits comfortably in the browser; all statistics are computed there.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ADAPTER_CATALOG } from "@/core/adapter-catalog";
-import type { RawData } from "@/core/library";
+import type { RawData, UserDataRow } from "@/core/library";
 import { normalizeTitle } from "@/core/normalize-title";
 import type { DeviceKind, GameStatus, LocalDate } from "@/core/types";
 import { fetchAll, persistBatch, recomputeDailyTotals } from "@/data/persist";
@@ -159,6 +159,48 @@ async function recomputeDerivedTotals(db: SupabaseClient, gameIds: readonly stri
   await recomputeDailyTotals(db, rows[0]!.user_id, rows.map((r) => r.id));
 }
 
+type UserDataFields = Omit<UserDataRow, "game_id">;
+
+/**
+ * My own entries of two games that become one: the target's win, gaps are filled from the source, two
+ * different notes are kept both, a favourite stays a favourite. Pure (tested in library-data.test.ts).
+ */
+export function mergeUserData(target: UserDataFields | UserDataRow, source: UserDataFields | UserDataRow): UserDataFields {
+  const note =
+    target.note && source.note && target.note.trim() !== source.note.trim()
+      ? `${target.note.trim()}\n\n${source.note.trim()}`
+      : (target.note ?? source.note);
+  return {
+    status: target.status ?? source.status,
+    favorite: target.favorite || source.favorite,
+    note,
+    hide_from_pile: target.hide_from_pile || source.hide_from_pile,
+    hidden: target.hidden && source.hidden,
+    rating: target.rating ?? source.rating,
+    completed_on: target.completed_on ?? source.completed_on,
+  };
+}
+
+async function carryUserData(db: SupabaseClient, targetGameId: string, sourceGameId: string): Promise<void> {
+  const cols = "game_id, status, favorite, note, hide_from_pile, hidden, rating, completed_on";
+  const [from, to] = await Promise.all([
+    db.from("game_user_data").select(cols).eq("game_id", sourceGameId).maybeSingle(),
+    db.from("game_user_data").select(cols).eq("game_id", targetGameId).maybeSingle(),
+  ]);
+  check(from.error);
+  check(to.error);
+  const source = from.data as UserDataRow | null;
+  if (!source) return;
+  const target = to.data as UserDataRow | null;
+  if (!target) {
+    const moved = await db.from("game_user_data").update({ game_id: targetGameId }).eq("game_id", sourceGameId);
+    check(moved.error);
+    return;
+  }
+  const merged = await db.from("game_user_data").update(mergeUserData(target, source)).eq("game_id", targetGameId);
+  check(merged.error);
+}
+
 /** Moves all platform entries of `sourceGameId` to `targetGameId`; the sync keeps it that way. */
 export async function mergeGames(db: SupabaseClient, targetGameId: string, sourceGameId: string): Promise<void> {
   if (targetGameId === sourceGameId) return;
@@ -169,7 +211,9 @@ export async function mergeGames(db: SupabaseClient, targetGameId: string, sourc
   check(moved.error);
   const locked = await db.from("platform_games").update({ game_link_locked: true }).eq("game_id", targetGameId);
   check(locked.error);
-  // The emptied game and its notes are no longer needed.
+  // Keep what was entered by hand for the other game (status, rating, «Durchgespielt am», note …): deleting
+  // the game removes its game_user_data (on delete cascade). Fields the target already has win.
+  await carryUserData(db, targetGameId, sourceGameId);
   const removed = await db.from("games").delete().eq("id", sourceGameId);
   check(removed.error);
   await recomputeDerivedTotals(db, [targetGameId]);

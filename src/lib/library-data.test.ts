@@ -12,6 +12,7 @@ import {
   loadRawData,
   loadRawParts,
   mergeGames,
+  mergeUserData,
   saveSettings,
   saveUserData,
   splitEntry,
@@ -102,6 +103,24 @@ describe("actions", () => {
     expect(locked.rows).toHaveLength(0);
   });
 
+  it("keeps the rating, status, date and note of the game that is merged in («Hierher holen»)", async () => {
+    const minecraft = await find("Minecraft");
+    const java = minecraft.entries.find((e) => e.platform === "manual")!;
+    const newId = await splitEntry(db, USER, java);
+    await pg.query(
+      `insert into game_bibliothek.game_user_data (game_id, user_id, status, rating, completed_on, note)
+       values ($1, $2, 'completed', 9, '2025-05-03', 'Endlich geschafft')
+       on conflict (game_id) do update set status = excluded.status, rating = excluded.rating, completed_on = excluded.completed_on, note = excluded.note`,
+      [newId, USER],
+    );
+    await mergeGames(db, minecraft.id, newId);
+    const row = await pg.query<{ status: string; rating: number; completed_on: string; note: string }>(
+      "select status, rating, completed_on::text, note from game_bibliothek.game_user_data where game_id = $1",
+      [minecraft.id],
+    );
+    expect(row.rows[0]).toMatchObject({ status: "completed", rating: 9, completed_on: "2025-05-03", note: "Endlich geschafft" });
+  });
+
   it("deletes a manual entry and its now empty game, and nothing else", async () => {
     const before = (await library()).games.length;
     const rayman = await find("Rayman 2");
@@ -119,3 +138,17 @@ describe("actions", () => {
     await addManualGame(db, USER, { title: "Peggle Deluxe", deviceKind: "xbox360", minutes: 300, owned: false });
   });
 });
+
+describe("mergeUserData", () => {
+  const base = { status: null, favorite: false, note: null, hide_from_pile: false, hidden: false, rating: null, completed_on: null };
+  it("keeps the target's entries and fills gaps from the other game", () => {
+    expect(
+      mergeUserData({ ...base, status: "playing", rating: 7 }, { ...base, status: "completed", rating: 9, completed_on: "2025-05-03", favorite: true }),
+    ).toEqual({ ...base, status: "playing", rating: 7, completed_on: "2025-05-03", favorite: true });
+  });
+  it("keeps two different notes", () => {
+    expect(mergeUserData({ ...base, note: "A" }, { ...base, note: "B" }).note).toBe("A\n\nB");
+    expect(mergeUserData({ ...base, note: "A" }, { ...base, note: " A " }).note).toBe("A");
+  });
+});
+
