@@ -20,6 +20,9 @@ import {
   RANGE_KEYS,
   rangeFor,
   recordDay,
+  streaks,
+  WEEKDAY_NAMES,
+  weekdayProfile,
   topDays,
   topGames,
   type Grouping,
@@ -76,6 +79,9 @@ export default function StatisticsPage() {
         // Platforms whose day-by-day data starts inside the chosen range.
         const lateStart = (Object.entries(library.dataSince) as [PlatformId, LocalDate][]).filter(([, since]) => !everything && since > range.from);
         const coverage = Object.entries(library.dataSince) as [PlatformId, LocalDate][];
+        const weekdays = weekdayProfile(library.days, range);
+        const favouriteDay = [...weekdays].sort((a, b) => b.minutes - a.minutes)[0];
+        const streak = streaks(library.days, today);
 
         return (
           <>
@@ -163,6 +169,36 @@ export default function StatisticsPage() {
               ) : (
                 <TopDays days={longestDays} byId={library.byId} recordDate={record?.date ?? null} />
               )}
+            </Card>
+
+            <Card title="Gewohnheiten" subtitle={RANGE_LABEL[rangeKey]} icon="flame" tone="review">
+              <div className="grid grid-cols-2 gap-stack">
+                <StatTile
+                  label="Serie"
+                  value={streak.current === 1 ? "1 Tag" : `${streak.current} Tage`}
+                  hint={streak.currentSince ? `am Stück seit ${formatDay(streak.currentSince)}` : "heute noch nicht gespielt"}
+                  icon="flame"
+                  tone="achievements"
+                />
+                <StatTile
+                  label="Längste Serie"
+                  value={streak.longest === 1 ? "1 Tag" : `${streak.longest} Tage`}
+                  hint={streak.longestEnd ? `bis ${formatDay(streak.longestEnd)}` : undefined}
+                  icon="crown"
+                  tone="chronicle"
+                />
+              </div>
+              <ShareBars
+                shares={favouriteDay && favouriteDay.minutes > 0 ? weekdays.map((w) => ({ key: String(w.weekday), minutes: w.minutes })) : []}
+                label={(k) => WEEKDAY_NAMES[Number(k)] ?? k}
+                color={(k) => (Number(k) >= 5 ? "var(--color-chart-3)" : "var(--section)")}
+              />
+              {favouriteDay && favouriteDay.minutes > 0 ? (
+                <Notice>
+                  Am meisten gespielt am {WEEKDAY_NAMES[favouriteDay.weekday]}: im Schnitt {formatHours(favouriteDay.averageMinutes)} an{" "}
+                  {favouriteDay.playedDays === 1 ? "einem Spieltag" : `${favouriteDay.playedDays} Spieltagen`}.
+                </Notice>
+              ) : null}
             </Card>
 
             <Card title="Plattformen" icon="gamepad" tone="platforms">
