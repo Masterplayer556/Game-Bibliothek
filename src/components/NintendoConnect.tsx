@@ -92,7 +92,7 @@ export function NintendoConnect({
         <li>Hierher zurückkommen, den Link einfügen und «Verbinden» antippen.</li>
       </ol>
       <textarea
-        className="min-h-20 rounded-control border border-border-strong bg-field px-3 py-2 font-mono text-xs outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
+        className="min-h-20 rounded-control border border-border-strong bg-field px-3 py-2 font-mono text-base outline-none sm:text-xs focus:border-accent focus:ring-2 focus:ring-accent-soft"
         placeholder="npf54789befb391a838://auth#…"
         aria-label="Kopierter Link"
         value={link}
