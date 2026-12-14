@@ -21,7 +21,7 @@ export const NAV: NavItem[] = [
   { href: "/statistiken/", label: "Statistiken", short: "Statistik", tagline: "Spielzeit in Zahlen", section: "stats", icon: "stats", primary: true },
   { href: "/erfolge/", label: "Erfolge", short: "Erfolge", tagline: "Erfolge und Trophäen", section: "achievements", icon: "trophy", primary: true },
   { href: "/chronik/", label: "Chronik", short: "Chronik", tagline: "Dein Spielerleben als Zeitstrahl", section: "chronicle", icon: "chronicle", primary: false },
-  { href: "/rueckblick/", label: "Rückblick", short: "Rückblick", tagline: "Dein Jahr als Karten", section: "review", icon: "review", primary: false },
+  { href: "/rueckblick/", label: "Rückblick", short: "Rückblick", tagline: "Dein Jahr und deine Monate", section: "review", icon: "review", primary: false },
   { href: "/hinzufuegen/", label: "Hinzufügen", short: "Hinzufügen", tagline: "Ein Spiel von Hand eintragen", section: "add", icon: "plus", primary: false },
   { href: "/plattformen/", label: "Plattformen", short: "Plattform", tagline: "Quellen und Sync", section: "platforms", icon: "gamepad", primary: false },
 ];

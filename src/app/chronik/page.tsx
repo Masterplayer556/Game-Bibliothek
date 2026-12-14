@@ -27,7 +27,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "start", label: "Start/Ziel" },
   { id: "hours", label: "Stunden" },
   { id: "achievements", label: "Erfolge" },
-  { id: "journal", label: "Tagebuch" },
+  { id: "journal", label: "Notizen" },
 ];
 
 const FILTER_KINDS: Record<Filter, ChronicleKind[] | null> = {
