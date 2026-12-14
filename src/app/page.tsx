@@ -8,7 +8,7 @@ import { PlayCalendar } from "@/components/PlayCalendar";
 import { SyncStatusBar } from "@/components/SyncStatusBar";
 import { Card, Figure, Notice, RankBadge, StatTile, type Trend } from "@/components/ui";
 import { formatHours, formatMinutes, PLATFORM_LABEL } from "@/core/labels";
-import { countsAppsInTotal, lifetimeByPlatform, playTrend, previousStretch, rangeEndingToday, topGames, totalInRange, type Range } from "@/core/library";
+import { countsAppsInTotal, lifetimeByPlatform, onThisDay, playTrend, previousStretch, rangeEndingToday, topGames, totalInRange, type Range } from "@/core/library";
 import { addDays, dateRange, monthKey, toLocalDate, weekStart } from "@/core/time";
 import { isFinished } from "@/core/my-data";
 import type { PlatformId } from "@/core/types";
@@ -58,6 +58,7 @@ export default function DashboardPage() {
         const fortnight = dateRange(fortnightStart, today).map((date) => ({ date, minutes: featuredMinutes.get(date) ?? 0 }));
         const fortnightMax = Math.max(1, ...fortnight.map((d) => d.minutes));
         const topMax = Math.max(1, ...top.map((t) => t.minutes));
+        const memories = onThisDay(library.days, today);
 
         if (visible.length === 0) {
           return (
@@ -198,6 +199,43 @@ export default function DashboardPage() {
                           {relativeAge(g.lastPlayedAt, now)}
                         </span>
                       </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ) : null}
+
+            {memories.length > 0 ? (
+              <Card title="Heute vor …" subtitle="Was du an diesem Tag früher gespielt hast" icon="calendar" tone="chronicle">
+                <ul className="flex flex-col gap-3">
+                  {memories.map((m) => (
+                    <li key={m.date} className="flex flex-col gap-1.5">
+                      <p className="flex items-baseline justify-between gap-3 text-sm">
+                        <span className="font-semibold">
+                          {m.yearsAgo === 1 ? "Vor einem Jahr" : `Vor ${m.yearsAgo} Jahren`}
+                          <span className="font-normal text-muted"> · {formatDay(m.date)}</span>
+                        </span>
+                        <span className="shrink-0 font-semibold tabular-nums text-muted">
+                          {formatMinutes(m.minutes)}
+                          {m.estimated ? "*" : ""}
+                        </span>
+                      </p>
+                      <ul className="flex flex-wrap gap-2">
+                        {m.games.slice(0, 6).map((g) => {
+                          const game = library.byId.get(g.gameId);
+                          if (!game) return null;
+                          return (
+                            <li key={g.gameId} className="w-14">
+                              <Link href={gameHref(game.id)} className="flex flex-col gap-1 rounded-control" title={`${game.title}: ${formatMinutes(g.minutes)}`}>
+                                <GameCover game={game} className="!rounded-md" />
+                                <span className="sr-only">
+                                  {game.title}, {formatMinutes(g.minutes)}
+                                </span>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </li>
                   ))}
                 </ul>
