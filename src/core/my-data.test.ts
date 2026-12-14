@@ -19,20 +19,9 @@ describe("rating", () => {
 });
 
 describe("statusChange", () => {
-  it("fills in today when a game is marked as finished without a day", () => {
-    expect(statusChange("completed", null, "2026-11-27")).toEqual({ status: "completed", completed_on: "2026-11-27" });
-  });
-
-  it("keeps a day entered before", () => {
-    expect(statusChange("completed", "2026-05-01", "2026-11-27")).toEqual({ status: "completed" });
-    expect(statusChange("playing", "2026-05-01", "2026-11-27")).toEqual({ status: "playing" });
-    expect(statusChange(null, null, "2026-11-27")).toEqual({ status: null });
-  });
-
-  it("counts «Post-Game» as finished: it fills in today too", () => {
-    expect(isFinished("postgame")).toBe(true);
-    expect(isFinished("playing")).toBe(false);
-    expect(statusChange("postgame", null, "2026-12-09")).toEqual({ status: "postgame", completed_on: "2026-12-09" });
-    expect(statusChange("postgame", "2026-05-01", "2026-12-09")).toEqual({ status: "postgame" });
+  it("saves only the status: «Durchgespielt» needs no day (older games)", () => {
+    expect(statusChange("completed")).toEqual({ status: "completed" });
+    expect(statusChange("postgame")).toEqual({ status: "postgame" });
+    expect(statusChange(null)).toEqual({ status: null });
   });
 });

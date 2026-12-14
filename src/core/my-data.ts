@@ -24,14 +24,10 @@ export function isFinished(status: GameStatus | null): boolean {
 }
 
 /**
- * What to save when the status changes. Setting «Durchgespielt» or «Post-Game» on a game
- * without a day fills in today; a day entered before is kept, also when the status changes
- * again later.
+ * What to save when the status changes: only the status. «Durchgespielt» and «Post-Game» do not need a
+ * day – for older games it is often unknown; «Heute» next to the day field fills it in on purpose.
+ * A day entered before is kept, also when the status changes again later.
  */
-export function statusChange(
-  status: GameStatus | null,
-  completedOn: LocalDate | null,
-  today: LocalDate,
-): { status: GameStatus | null; completed_on?: LocalDate } {
-  return isFinished(status) && !completedOn ? { status, completed_on: today } : { status };
+export function statusChange(status: GameStatus | null): { status: GameStatus | null } {
+  return { status };
 }

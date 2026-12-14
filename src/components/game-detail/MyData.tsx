@@ -54,7 +54,7 @@ export function MyData({ game, userId, reload }: { game: LibraryGame; userId: st
             className={fieldClass}
             value={game.status ?? ""}
             disabled={busy}
-            onChange={(e) => save(statusChange((e.target.value || null) as GameStatus | null, game.completedOn, today))}
+            onChange={(e) => save(statusChange((e.target.value || null) as GameStatus | null))}
           >
             <option value="">Kein Status</option>
             {GAME_STATUSES.map((s) => (
@@ -100,18 +100,45 @@ export function MyData({ game, userId, reload }: { game: LibraryGame; userId: st
             )}
           </div>
         </div>
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Durchgespielt am
-          <input
-            type="date"
-            className={fieldClass}
-            value={completedOn}
-            max={today}
-            disabled={busy}
-            onChange={(e) => setCompletedOn(e.target.value)}
-            onBlur={saveCompletedOn}
-          />
-        </label>
+        <div className="flex flex-col gap-1 text-sm font-medium">
+          <label htmlFor={`completed-${game.id}`}>Durchgespielt am</label>
+          <div className="flex items-center gap-2">
+            <input
+              id={`completed-${game.id}`}
+              type="date"
+              className={`${fieldClass} min-w-0 flex-1`}
+              value={completedOn}
+              max={today}
+              disabled={busy}
+              onChange={(e) => setCompletedOn(e.target.value)}
+              onBlur={saveCompletedOn}
+            />
+            {completedOn ? (
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setCompletedOn("");
+                  void save({ completed_on: null });
+                }}
+              >
+                Kein Datum
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setCompletedOn(today);
+                  void save({ completed_on: today });
+                }}
+              >
+                Heute
+              </Button>
+            )}
+          </div>
+          <span className="text-xs font-normal text-muted">Freiwillig – leer lassen, wenn du es nicht mehr weisst.</span>
+        </div>
       </div>
       <label className="flex flex-col gap-1 text-sm font-medium">
         Notiz
