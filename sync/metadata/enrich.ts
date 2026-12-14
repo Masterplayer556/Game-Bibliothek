@@ -9,7 +9,7 @@ import { mergeUserData, USER_DATA_COLUMNS } from "../../src/core/user-data";
 import type { UserDataRow } from "../../src/core/library/rows";
 import type { Logger } from "../types";
 import { searchTitle } from "../../src/core/igdb/match";
-import type { GameMetadata, LookupRequest, MetadataProvider } from "./types";
+import { PartialLookupError, type GameMetadata, type LookupRequest, type MetadataProvider } from "./types";
 
 /** Lookups per run (IGDB: one request each, 4 per second, so about a minute). */
 export const MAX_LOOKUPS_PER_RUN = 200;
@@ -110,10 +110,20 @@ export async function enrichMetadata(options: {
   }
 
   // 2. Ask the provider and remember every answer, also misses
+  let stopped: Error | null = null;
   if (requests.length > 0) {
-    const found = await provider.findMany(options.env, options.fetch, requests);
-    summary.looked = requests.length;
-    const rows = requests.map((r) => ({
+    let found: Map<string, GameMetadata | null>;
+    try {
+      found = await provider.findMany(options.env, options.fetch, requests);
+    } catch (error) {
+      // Stopped part-way: keep (and cache) what came, report the error after applying it
+      if (!(error instanceof PartialLookupError)) throw error;
+      found = error.partial;
+      stopped = error;
+    }
+    summary.looked = found.size;
+    // Only answers are remembered – a request that was never asked is no miss
+    const rows = requests.filter((r) => found.has(r.key)).map((r) => ({
       user_id: userId,
       provider: provider.id,
       query_key: r.key,
@@ -158,6 +168,8 @@ export async function enrichMetadata(options: {
   options.log.info(
     `${provider.id}: ${summary.looked} looked up, ${summary.fromCache} from cache, ${summary.matched} matched, ${summary.merged} merged, ${summary.timeToBeat} times to beat`,
   );
+  // The lookup stopped part-way: what came is saved and applied; the run still reports the problem
+  if (stopped) throw stopped;
   return summary;
 }
 

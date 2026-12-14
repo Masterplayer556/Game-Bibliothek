@@ -1,7 +1,7 @@
-import { IGDB_MIN_INTERVAL_MS, IgdbError, login, searchMany, searchGames, type IgdbSession } from "../../src/core/igdb/client";
+import { IGDB_MIN_INTERVAL_MS, IgdbError, IgdbPartialError, login, searchMany, searchGames, type IgdbGame, type IgdbSession } from "../../src/core/igdb/client";
 import { pickBestMatch, searchTitle } from "../../src/core/igdb/match";
 import { fetchTimeToBeat } from "../../src/core/igdb/time-to-beat";
-import type { GameMetadata, MetadataProvider } from "./types";
+import { PartialLookupError, type GameMetadata, type MetadataProvider } from "./types";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -36,13 +36,22 @@ export const igdbProvider: MetadataProvider & { intervalMs: number } = {
     for (let i = 0; i < requests.length; i += 10) {
       if (i > 0) await sleep(this.intervalMs);
       const batch = requests.slice(i, i + 10);
-      const results = await searchMany(
-        s,
-        batch.map((r) => ({ key: r.key, title: searchTitle(r.title) })),
-        10,
-        this.intervalMs,
-      );
+      let results: Map<string, IgdbGame[]>;
+      let stopped: IgdbError | null = null;
+      try {
+        results = await searchMany(
+          s,
+          batch.map((r) => ({ key: r.key, title: searchTitle(r.title) })),
+          10,
+          this.intervalMs,
+        );
+      } catch (error) {
+        if (!(error instanceof IgdbError)) throw error;
+        results = error instanceof IgdbPartialError ? error.partial : new Map();
+        stopped = error;
+      }
       for (const r of batch) {
+        if (!results.has(r.key)) continue; // not asked (stopped) – no answer, also not a miss
         const best = pickBestMatch(searchTitle(r.title), results.get(r.key) ?? [], r.deviceKinds);
         out.set(
           r.key,
@@ -50,6 +59,10 @@ export const igdbProvider: MetadataProvider & { intervalMs: number } = {
             ? { providerGameId: best.igdbId, title: best.title, coverUrl: best.coverUrl, genres: best.genres, releaseYear: best.releaseYear }
             : null,
         );
+      }
+      if (stopped) {
+        if (out.size === 0) throw stopped;
+        throw new PartialLookupError(stopped.message, out);
       }
     }
     return out;
