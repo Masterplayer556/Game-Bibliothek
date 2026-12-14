@@ -153,6 +153,8 @@ export class SupabaseSyncStore implements SyncStore {
         if (error) throw new Error(`Could not delete credential: ${error.message}`);
         continue;
       }
+      // Never overwrite a stored login with nothing (an empty value would count as «not configured»)
+      if (typeof update.value !== "string" || update.value === "") continue;
       const { error } = await this.db.from("platform_credentials").upsert(
         {
           user_id: this.userId,

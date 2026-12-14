@@ -75,8 +75,17 @@ export interface PsnClient {
 
 const auth = (accessToken: string) => ({ accessToken });
 
-function tokens(t: { accessToken: string; refreshToken: string; refreshTokenExpiresIn: number }): PsnTokens {
-  return { accessToken: t.accessToken, refreshToken: t.refreshToken, refreshTokenExpiresIn: t.refreshTokenExpiresIn };
+/**
+ * psn-api does not look at the HTTP status of Sony's token answer: a refused refresh token (400
+ * invalid_grant) comes back as `{ accessToken: undefined, … }` instead of an error. Then the stored NPSSO
+ * was never tried, the next request failed with «Bearer undefined», and an empty refresh token was saved.
+ * Missing tokens are therefore an error here.
+ */
+export function tokens(t: { accessToken?: unknown; refreshToken?: unknown; refreshTokenExpiresIn?: unknown }): PsnTokens {
+  if (typeof t.accessToken !== "string" || !t.accessToken || typeof t.refreshToken !== "string" || !t.refreshToken) {
+    throw new Error("Sony hat die Anmeldung abgelehnt (keine Tokens erhalten).");
+  }
+  return { accessToken: t.accessToken, refreshToken: t.refreshToken, refreshTokenExpiresIn: Number(t.refreshTokenExpiresIn) || 0 };
 }
 
 function rate(value: string | undefined): number | null {
